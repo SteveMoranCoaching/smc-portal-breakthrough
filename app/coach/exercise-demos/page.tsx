@@ -5,9 +5,9 @@ import { requireCoach } from "@/lib/authGuards"
 import ExerciseLibraryManagerClientTile from "@/components/programmes/ExerciseLibraryManagerClientTile"
 import ExerciseMetadataFields from "@/components/programmes/ExerciseMetadataFields"
 
-export const dynamic = "force-dynamic"
+import ExerciseDemoUploadForm from "@/components/programmes/ExerciseDemoUploadForm"
 
-const softBorder = "border-[rgba(255,255,255,0.08)]"
+export const dynamic = "force-dynamic"
 
 const glassCard =
   "relative overflow-hidden rounded-[1.45rem] border border-[rgba(255,255,255,0.08)] bg-[linear-gradient(180deg,rgba(255,255,255,0.052),rgba(255,255,255,0.018))] shadow-[0_14px_34px_rgba(0,0,0,0.68)]"
@@ -21,13 +21,6 @@ const inputStyle =
 const textareaStyle =
   "w-full rounded-[1rem] border border-[rgba(255,255,255,0.08)] bg-black/40 p-3 text-sm leading-6 text-white outline-none placeholder:text-white/25 focus:border-smc-gold/70"
 
-function safeFileName(name: string) {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "")
-}
-
 function parseAliases(value: FormDataEntryValue | null) {
   return String(value || "")
     .split(",")
@@ -35,34 +28,33 @@ function parseAliases(value: FormDataEntryValue | null) {
     .filter(Boolean)
 }
 
-async function uploadFile({
-  supabase,
-  file,
-  folder,
-  exerciseName,
-  fallbackContentType,
-}: {
-  supabase: any
-  file: File | null
+async function validateUploadedPath(
+  supabase: Awaited<ReturnType<typeof requireCoach>>["supabase"],
+  value: FormDataEntryValue | null,
   folder: "videos" | "thumbnails"
-  exerciseName: string
-  fallbackContentType: string
-}) {
-  if (!file || file.size <= 0) return null
+) {
+  if (value === null || value === "") return null
+  if (typeof value !== "string") throw new Error("Invalid media path.")
 
-  const ext = file.name.split(".").pop() || (folder === "videos" ? "mp4" : "jpg")
-  const path = `${folder}/${safeFileName(exerciseName)}-${Date.now()}.${ext}`
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) throw new Error("Session expired.")
 
-  const { error } = await supabase.storage
+  const prefix = `${folder}/${user.id}/`
+  const filename = value.slice(prefix.length)
+  if (!value.startsWith(prefix) || !/^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})-[a-zA-Z0-9._-]+$/.test(filename)) {
+    throw new Error("Invalid media path.")
+  }
+
+  const { data, error } = await supabase.storage
     .from("exercise-demo-videos")
-    .upload(path, file, {
-      upsert: true,
-      contentType: file.type || fallbackContentType,
-    })
+    .info(value)
 
-  if (error) throw error
-
-  return path
+  if (error || !data) throw new Error("Uploaded media could not be verified.")
+  const expectedType = folder === "videos" ? "video/" : "image/"
+  if (!data.contentType?.startsWith(expectedType) || !data.size || data.size > 500 * 1024 * 1024) {
+    throw new Error("Invalid uploaded media type or size.")
+  }
+  return value
 }
 
 async function uploadExerciseDemo(formData: FormData) {
@@ -82,8 +74,6 @@ const defaultPrimaryLog =
 
 const defaultSecondaryLog =
   String(formData.get("defaultSecondaryLog") || "reps")
-  const video = formData.get("video") as File | null
-  const thumbnail = formData.get("thumbnail") as File | null
 
 const movement =
   String(formData.get("movement") || "").trim()
@@ -113,27 +103,16 @@ const secondaryMuscles = formData
 
   if (!exerciseName) return
 
-  const videoPath = await uploadFile({
-    supabase,
-    file: video,
-    folder: "videos",
-    exerciseName,
-    fallbackContentType: "video/mp4",
-  })
-
-  const thumbnailPath = await uploadFile({
-    supabase,
-    file: thumbnail,
-    folder: "thumbnails",
-    exerciseName,
-    fallbackContentType: "image/jpeg",
-  })
+  const videoPath = await validateUploadedPath(supabase, formData.get("uploadedVideoPath"), "videos")
+  const thumbnailPath = await validateUploadedPath(supabase, formData.get("uploadedThumbnailPath"), "thumbnails")
 
   const existing = await supabase
     .from("exercise_demo_videos")
     .select("video_path, thumbnail_path")
     .eq("exercise_name", exerciseName)
     .maybeSingle()
+
+  if (existing.error) throw existing.error
 
   const { error } = await supabase.from("exercise_demo_videos").upsert(
     {
@@ -184,8 +163,6 @@ const defaultPrimaryLog =
 
 const defaultSecondaryLog =
   String(formData.get("defaultSecondaryLog") || "reps")
-  const video = formData.get("video") as File | null
-  const thumbnail = formData.get("thumbnail") as File | null
 
 const movement =
   String(formData.get("movement") || "").trim()
@@ -215,27 +192,16 @@ const secondaryMuscles = formData
 
   if (!id || !exerciseName) return
 
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from("exercise_demo_videos")
     .select("video_path, thumbnail_path")
     .eq("id", id)
     .single()
 
-  const videoPath = await uploadFile({
-    supabase,
-    file: video,
-    folder: "videos",
-    exerciseName,
-    fallbackContentType: "video/mp4",
-  })
+  if (existingError || !existing) throw new Error("Exercise could not be found.")
 
-  const thumbnailPath = await uploadFile({
-    supabase,
-    file: thumbnail,
-    folder: "thumbnails",
-    exerciseName,
-    fallbackContentType: "image/jpeg",
-  })
+  const videoPath = await validateUploadedPath(supabase, formData.get("uploadedVideoPath"), "videos")
+  const thumbnailPath = await validateUploadedPath(supabase, formData.get("uploadedThumbnailPath"), "thumbnails")
 
   const { error } = await supabase
     .from("exercise_demo_videos")
@@ -553,7 +519,7 @@ const overallCompletion =
         <section className={`${glassCard} p-4`}>
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.04),transparent_32%,rgba(212,175,55,0.045)_78%,transparent)]" />
 
-          <form action={uploadExerciseDemo} className="relative z-10 space-y-4">
+          <ExerciseDemoUploadForm action={uploadExerciseDemo} className="relative z-10 space-y-4">
             <div>
               <p className={labelStyle}>Create New</p>
               <h2 className="mt-1 text-xl font-black tracking-[-0.035em] text-white">
@@ -603,43 +569,7 @@ const overallCompletion =
 
            <ExerciseMetadataFields />
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div
-                className={`rounded-2xl border ${softBorder} bg-black/30 p-4`}
-              >
-                <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-white/35">
-                  Demo video
-                </p>
-                <input
-                  name="video"
-                  type="file"
-                  accept="video/*"
-                  className="w-full text-sm text-white/65 file:mr-3 file:rounded-xl file:border-0 file:bg-[rgba(255,255,255,0.08)] file:px-3 file:py-2 file:text-sm file:font-bold file:text-white"
-                />
-              </div>
-
-              <div
-                className={`rounded-2xl border ${softBorder} bg-black/30 p-4`}
-              >
-                <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-white/35">
-                  Thumbnail image
-                </p>
-                <input
-                  name="thumbnail"
-                  type="file"
-                  accept="image/*"
-                  className="w-full text-sm text-white/65 file:mr-3 file:rounded-xl file:border-0 file:bg-[rgba(255,255,255,0.08)] file:px-3 file:py-2 file:text-sm file:font-bold file:text-white"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="min-h-[44px] w-full rounded-2xl bg-smc-gold px-4 text-sm font-black text-black shadow-[0_0_22px_rgba(212,175,55,0.20)] transition hover:brightness-110 active:scale-[0.98]"
-            >
-              Save New Exercise
-            </button>
-          </form>
+          </ExerciseDemoUploadForm>
         </section>
 
         <section className="flex flex-col gap-3">
@@ -695,7 +625,7 @@ const overallCompletion =
                       )}
                     </div>
 
-                    <form action={updateExerciseDemo} className="space-y-3">
+                    <ExerciseDemoUploadForm editing action={updateExerciseDemo} className="space-y-3">
                       <input type="hidden" name="id" value={demo.id} />
 
                       <div>
@@ -750,45 +680,7 @@ const overallCompletion =
   compact
 />
 
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <div
-                          className={`rounded-[1rem] border ${softBorder} bg-black/30 p-3`}
-                        >
-                          <p className="mb-2 text-[9px] font-black uppercase tracking-[0.2em] text-white/35">
-                            Replace video
-                          </p>
-                          <input
-                            name="video"
-                            type="file"
-                            accept="video/*"
-                            className="w-full text-xs text-white/60 file:mr-2 file:rounded-xl file:border-0 file:bg-[rgba(255,255,255,0.08)] file:px-2.5 file:py-1.5 file:text-xs file:font-bold file:text-white"
-                          />
-                        </div>
-
-                        <div
-                          className={`rounded-[1rem] border ${softBorder} bg-black/30 p-3`}
-                        >
-                          <p className="mb-2 text-[9px] font-black uppercase tracking-[0.2em] text-white/35">
-                            Replace thumbnail
-                          </p>
-                          <input
-                            name="thumbnail"
-                            type="file"
-                            accept="image/*"
-                            className="w-full text-xs text-white/60 file:mr-2 file:rounded-xl file:border-0 file:bg-[rgba(255,255,255,0.08)] file:px-2.5 file:py-1.5 file:text-xs file:font-bold file:text-white"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="submit"
-                          className="inline-flex min-h-[38px] flex-1 items-center justify-center rounded-2xl bg-smc-gold px-4 text-sm font-black text-black shadow-[0_0_18px_rgba(212,175,55,0.18)] transition hover:brightness-110 active:scale-[0.98] sm:flex-none"
-                        >
-                          Save Changes
-                        </button>
-                      </div>
-                    </form>
+                    </ExerciseDemoUploadForm>
 
                     <form action={deleteExerciseDemo} className="lg:col-start-2">
                       <input type="hidden" name="id" value={demo.id} />
