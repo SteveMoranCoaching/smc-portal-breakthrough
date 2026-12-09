@@ -52,6 +52,7 @@ import WorkoutCircuitSection from "@/components/workouts/WorkoutCircuitSection"
 import WorkoutStretchSection from "@/components/workouts/WorkoutStretchSection"
 import PlateStack from "@/components/PlateStack"
 import BarMathCalculator from "@/components/BarMathCalculator"
+import ExerciseDemoModal from "@/components/workouts/ExerciseDemoModal"
 
 import {
   BAR_OPTIONS,
@@ -1332,45 +1333,10 @@ const generatedWarmupsExpanded =
   onOpenDemo={(demo) => setActiveDemo(demo)}
 />
 
-      {activeDemo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 px-3 backdrop-blur-xl">
-          <div className="relative w-full max-w-3xl overflow-hidden rounded-3xl border border-smc-gold/20 bg-[#050505] shadow-2xl">
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 p-4">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-smc-gold">
-                  Exercise Demo
-                </p>
-                <h2 className="mt-1 text-lg font-black text-white">
-                  {activeDemo.exercise_name}
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setActiveDemo(null)}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-xl font-black text-white"
-              >
-                ×
-              </button>
-            </div>
-
-            <video
-              src={activeDemo.video_url}
-              controls
-              playsInline
-              className="max-h-[70vh] w-full bg-black"
-            />
-
-            {activeDemo.coach_notes && (
-              <div className="border-t border-white/10 p-4">
-                <p className="text-sm leading-6 text-white/55">
-                  {activeDemo.coach_notes}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <ExerciseDemoModal
+  demo={activeDemo}
+  onClose={() => setActiveDemo(null)}
+/>
 
 {showCompletionModal && (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 px-4 py-6 backdrop-blur-xl">

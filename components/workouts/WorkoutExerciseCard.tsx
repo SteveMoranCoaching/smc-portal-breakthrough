@@ -92,6 +92,9 @@ export default function WorkoutExerciseCard({
   const [activeTab, setActiveTab] =
     useState<ExerciseTab | null>(null)
 
+    const hasDemo = Boolean(demo?.video_url)
+const demoIsOpen = hasDemo && activeTab === "demo"
+
   function toggleTab(tab: ExerciseTab) {
     setActiveTab((current) =>
       current === tab ? null : tab
@@ -192,26 +195,59 @@ export default function WorkoutExerciseCard({
   </button>
 
   <button
-    type="button"
-    onClick={() => toggleTab("demo")}
-    disabled={!demo}
-    className={`rounded-xl border px-1.5 py-2 transition active:scale-[0.97] disabled:cursor-default disabled:opacity-25 ${
-      activeTab === "demo"
-        ? "border-smc-gold/45 bg-smc-gold/[0.12] text-smc-gold"
-        : "border-white/[0.065] bg-black/30 text-white/48"
-    }`}
-  >
-    <span className="block text-sm leading-none">
-      🎥
-    </span>
+  type="button"
+  onClick={() => toggleTab("demo")}
+  disabled={!hasDemo}
+  aria-expanded={demoIsOpen}
+  className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-xl border px-1.5 py-2 transition ${
+    !hasDemo
+      ? "cursor-not-allowed border-white/[0.04] bg-black/20 text-white/25"
+      : demoIsOpen
+        ? "border-smc-gold/45 bg-smc-gold/[0.12] text-smc-gold active:scale-[0.97]"
+        : "border-white/[0.065] bg-black/30 text-white active:scale-[0.97]"
+  }`}
+>
+  {hasDemo ? (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      className="h-4 w-4 text-smc-gold"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path
+        d="M10 8.5L15 12L10 15.5Z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </svg>
+  ) : (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4 text-white/25"
+      aria-hidden="true"
+    >
+      <path d="M3 3L21 21" />
+      <path d="M9 5H13A2 2 0 0 1 15 7V11" />
+      <path d="M15 9L21 6V16" />
+      <path d="M3 7V17A2 2 0 0 0 5 19H13A2 2 0 0 0 15 17V15" />
+    </svg>
+  )}
 
-    <span className="mt-1 block text-[8px] font-black uppercase tracking-[0.08em]">
-      Demo
-    </span>
-  </button>
+  <span className="mt-1 block text-center text-[8px] font-black uppercase leading-tight tracking-[0.06em]">
+    {hasDemo ? "Demo Available" : "Demo Coming Soon"}
+  </span>
+</button>
 </div>
 
-{activeTab && (
+{(activeTab === "previous" || demoIsOpen) && (
   <div className="mt-2 overflow-hidden rounded-xl border border-white/[0.055] bg-black/20">
 
             {activeTab === "previous" && (
@@ -263,7 +299,7 @@ export default function WorkoutExerciseCard({
   </div>
 )}
 
-            {activeTab === "demo" && (
+            {demoIsOpen && (
               <div className="p-2.5">
                 {demo?.thumbnail_url ? (
                   <button
@@ -295,12 +331,17 @@ export default function WorkoutExerciseCard({
                     )}
                   </button>
                 ) : (
-                  <div className="rounded-xl border border-white/[0.06] bg-black/30 p-4 text-center">
-                    <p className="text-xs font-bold text-white/30">
-                      Demo coming soon.
-                    </p>
-                  </div>
-                )}
+  <button
+    type="button"
+    onClick={onOpenDemo}
+    className="flex min-h-[80px] w-full items-center justify-center gap-2 rounded-xl border border-smc-gold/20 bg-black/30 p-4 text-smc-gold transition hover:bg-smc-gold/10 active:scale-[0.98]"
+  >
+    <span aria-hidden="true">▶</span>
+    <span className="text-xs font-black uppercase tracking-[0.12em]">
+      Watch Exercise Demo
+    </span>
+  </button>
+)}
               </div>
             )}
           </div>
