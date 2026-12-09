@@ -573,17 +573,37 @@ function toggleCircuitItem(exerciseIndex: number, circuitName: string) {
           (entry.sets.length > 0 || entry.notes)
       )
 
-    await onCoachSave({
-      clientId: coachClientId,
-      programmeId,
-      sessionId: session.id,
-      entries,
-      sessionRating,
-      sessionNotes,
-    })
+    const result = await onCoachSave({
+  clientId: coachClientId,
+  programmeId,
+  sessionId: session.id,
+  entries,
+  sessionRating,
+  sessionNotes,
+})
 
-    setComplete(true)
-    setMessage("")
+if (!result?.success) {
+  throw new Error("Coach session could not be saved.")
+}
+
+const detectedPBs: PBResult[] = result.pbResults || []
+
+setPbResults(detectedPBs)
+
+if (detectedPBs.length > 0) {
+  setShowPBModal(true)
+}
+
+if (result.pbSaveWarning) {
+  setSaveError(result.pbSaveWarning)
+}
+
+if (typeof window !== "undefined") {
+  window.localStorage.removeItem(autosaveKey)
+}
+
+setComplete(true)
+setMessage("")
   } catch (err: any) {
   if (
     err?.message === "NEXT_REDIRECT" ||
@@ -1594,11 +1614,15 @@ const generatedWarmupsExpanded =
                 )}
 
                 <Link
-                  href="/dashboard"
-                  className="w-full rounded-2xl bg-smc-gold px-5 py-3 text-sm font-black text-black shadow-[0_0_30px_rgba(212,175,55,0.22)] transition active:scale-[0.98]"
-                >
-                  Return Home
-                </Link>
+  href={
+    isCoachMode
+      ? `/coach/${coachClientId}?tab=overview&coachSessionAdded=true`
+      : "/dashboard"
+  }
+  className="w-full rounded-2xl bg-smc-gold px-5 py-3 text-sm font-black text-black shadow-[0_0_30px_rgba(212,175,55,0.22)] transition active:scale-[0.98]"
+>
+  {isCoachMode ? "Return to Client" : "Return Home"}
+</Link>
 
                 <button
                   type="button"

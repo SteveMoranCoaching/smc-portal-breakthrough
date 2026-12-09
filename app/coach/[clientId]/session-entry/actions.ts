@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { createSupabaseAdminClient } from "@/lib/supabaseAdmin"
 import { requireCoach } from "@/lib/authGuards"
+import { checkForPBs } from "@/lib/pbs"
+import { isMainExercise } from "@/lib/exerciseSections"
 
 type SetEntry = {
   weight?: string
@@ -43,7 +45,10 @@ function hasUsefulSet(set: SetEntry) {
   )
 }
 
-export async function addCoachSession(formData: FormData) {
+export async function addCoachSession(
+  formData: FormData,
+  returnResult = false
+) {
   const clientId = String(formData.get("clientId") || "")
   const programmeId = String(formData.get("programmeId") || "")
   const sessionId = String(formData.get("sessionId") || "")
@@ -119,6 +124,85 @@ export async function addCoachSession(formData: FormData) {
       )}`
     )
   }
+
+  const { data: programme, error: programmeError } = await admin
+  .from("programmes")
+  .select("id")
+  .eq("id", programmeId)
+  .eq("user_id", client.user_id)
+  .single()
+
+if (programmeError || !programme) {
+  throw new Error("Programme does not belong to this client.")
+}
+
+const { data: workoutSession, error: workoutSessionError } = await admin
+  .from("programme_sessions")
+  .select("id, exercises")
+  .eq("id", sessionId)
+  .eq("programme_id", programmeId)
+  .single()
+
+if (workoutSessionError || !workoutSession) {
+  throw new Error("Workout session could not be verified.")
+}
+
+const exercises = Array.isArray(workoutSession.exercises)
+  ? workoutSession.exercises
+  : []
+
+const exerciseNames = exercises
+  .filter(isMainExercise)
+  .map((exercise: any) => exercise.name)
+  .filter(Boolean)
+
+const historicalLogsByExercise: Record<string, any[]> = {}
+
+if (exerciseNames.length > 0) {
+  const pageSize = 500
+  let offset = 0
+
+  while (true) {
+    const { data: historicalLogs, error: historyError } = await admin
+      .from("workout_logs")
+      .select("id, exercise_name, sets_completed, created_at")
+      .eq("user_id", client.user_id)
+      .in("exercise_name", exerciseNames)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + pageSize - 1)
+
+    if (historyError) throw historyError
+
+    for (const log of historicalLogs || []) {
+      const key = String(log.exercise_name || "")
+        .toLowerCase()
+        .trim()
+
+      if (!historicalLogsByExercise[key]) {
+        historicalLogsByExercise[key] = []
+      }
+
+      historicalLogsByExercise[key].push(log)
+    }
+
+    if (!historicalLogs || historicalLogs.length < pageSize) break
+
+    offset += pageSize
+  }
+}
+
+const pbFormData = exercises.map((exercise: any) => ({
+  sets: cleanEntries
+    .filter((entry) => entry.exerciseName === exercise.name)
+    .flatMap((entry) => entry.sets),
+}))
+
+const detectedPBs = checkForPBs(
+  exercises,
+  pbFormData,
+  historicalLogsByExercise
+)
 
   for (const entry of cleanEntries) {
     const { data: existingLog } = await admin
@@ -199,12 +283,51 @@ export async function addCoachSession(formData: FormData) {
     )
   }
 
+  let pbSaveWarning: string | null = null
+
+if (detectedPBs.length > 0) {
+  const pbRows = detectedPBs.map((pb) => ({
+    user_id: client.user_id,
+    programme_id: programmeId,
+    session_id: sessionId,
+    exercise_name: pb.exerciseName,
+    pb_type: pb.type,
+    weight: pb.weight,
+    reps: pb.reps,
+    estimated_1rm: pb.estimated1RM,
+    previous_best: pb.previousBest ?? null,
+  }))
+
+  const { error: pbError } = await admin
+    .from("exercise_pbs")
+    .upsert(pbRows, {
+      onConflict:
+        "user_id,programme_id,session_id,exercise_name,pb_type,weight,reps,estimated_1rm",
+      ignoreDuplicates: true,
+    })
+
+  if (pbError) {
+    console.error("Coach session PB save failed:", pbError)
+    pbSaveWarning =
+      "Workout saved, but the detected PB records could not be saved."
+  }
+}
+
   revalidatePath(`/coach/${clientId}`)
   revalidatePath("/coach")
   revalidatePath("/dashboard")
   revalidatePath("/dashboard/workouts")
 
-  redirect(`/coach/${clientId}?tab=overview&coachSessionAdded=true`)
+  if (returnResult) {
+  return {
+    success: true,
+    pbResults: detectedPBs,
+    pbSaveWarning,
+    redirectTo: `/coach/${clientId}?tab=overview&coachSessionAdded=true`,
+  }
+}
+
+redirect(`/coach/${clientId}?tab=overview&coachSessionAdded=true`)
 }
 
 export async function saveCoachWorkout(payload: {
@@ -224,5 +347,5 @@ export async function saveCoachWorkout(payload: {
   formData.set("sessionRating", payload.sessionRating || "")
   formData.set("sessionNotes", payload.sessionNotes || "")
 
-  return addCoachSession(formData)
+  return addCoachSession(formData, true)
 }
