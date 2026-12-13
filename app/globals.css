@@ -1,27 +1,74 @@
 @import "tailwindcss";
 
-:root {
-  --background: #000000;
-  --foreground: #ffffff;
+/* =========================================
+   SMC MASTER DESIGN SYSTEM
+   ========================================= */
 
-  --smc-bg: #000000;
+:root {
+  color-scheme: dark;
+
+  /* Core brand colours */
+  --smc-black: #000000;
+  --smc-white: #ffffff;
+  --smc-gold: #c9a45c;
+  --smc-gold-rgb: 201, 164, 92;
+
+  /* Interactive gold variants */
+  --smc-gold-soft: #dabd82;
+  --smc-gold-dark: #a88748;
+
+  /* Surface hierarchy */
+  --smc-bg: var(--smc-black);
+  --smc-panel: #050505;
   --smc-card: #0a0a0a;
   --smc-card-soft: #111111;
-  --smc-panel: #050505;
   --smc-border: #242424;
 
-  --smc-text: #ffffff;
-  --smc-muted: #9ca3af;
-  --smc-muted-soft: #71717a;
+  /* Text hierarchy */
+  --smc-text: var(--smc-white);
+  --smc-muted: #a3a3a3;
+  --smc-muted-soft: #858585;
 
-  --smc-gold: #d4af37;
-  --smc-gold-soft: #e6c65c;
-  --smc-gold-dark: #b8962e;
+  /* Functional colours */
+  --smc-success: #22c55e;
+  --smc-danger: #ef4444;
+  --smc-warning: #f59e0b;
+
+  /* Spacing scale */
+  --smc-space-1: 4px;
+  --smc-space-2: 8px;
+  --smc-space-3: 12px;
+  --smc-space-4: 16px;
+  --smc-space-5: 24px;
+  --smc-space-6: 32px;
+  --smc-space-7: 48px;
+  --smc-space-8: 64px;
+
+  /* Component radii */
+  --smc-radius-sm: 6px;
+  --smc-radius-md: 10px;
+  --smc-radius-lg: 16px;
+  --smc-radius-xl: 24px;
+
+  /* Interaction timing */
+  --smc-transition-fast: 150ms;
+  --smc-transition-normal: 200ms;
+
+  /* Existing application compatibility */
+  --background: var(--smc-bg);
+  --foreground: var(--smc-text);
 }
+
+/* =========================================
+   TAILWIND DESIGN TOKENS
+   ========================================= */
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  --color-smc-black: var(--smc-black);
+  --color-smc-white: var(--smc-white);
 
   --color-smc-bg: var(--smc-bg);
   --color-smc-card: var(--smc-card);
@@ -36,7 +83,23 @@
   --color-smc-gold: var(--smc-gold);
   --color-smc-gold-soft: var(--smc-gold-soft);
   --color-smc-gold-dark: var(--smc-gold-dark);
+
+  --color-smc-success: var(--smc-success);
+  --color-smc-danger: var(--smc-danger);
+  --color-smc-warning: var(--smc-warning);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  --radius-smc-sm: var(--smc-radius-sm);
+  --radius-smc-md: var(--smc-radius-md);
+  --radius-smc-lg: var(--smc-radius-lg);
+  --radius-smc-xl: var(--smc-radius-xl);
 }
+
+/* =========================================
+   GLOBAL APPLICATION STYLING
+   ========================================= */
 
 html {
   background: var(--smc-bg);
@@ -45,14 +108,49 @@ html {
 
 body {
   background:
-    radial-gradient(circle at top, rgba(212,175,55,0.08), transparent 40rem),
-    radial-gradient(circle at bottom, rgba(255,255,255,0.03), transparent 50rem),
+    radial-gradient(
+      circle at top,
+      rgba(var(--smc-gold-rgb), 0.08),
+      transparent 40rem
+    ),
+    radial-gradient(
+      circle at bottom,
+      rgba(255, 255, 255, 0.03),
+      transparent 50rem
+    ),
     var(--smc-bg);
+
   color: var(--smc-text);
+
   font-family: Arial, Helvetica, sans-serif;
+
   min-height: 100vh;
   overflow-x: hidden;
 }
+
+::selection {
+  background: var(--smc-gold);
+  color: var(--smc-black);
+}
+
+:focus-visible {
+  outline: 2px solid var(--smc-gold);
+  outline-offset: 3px;
+}
+
+/* Competition-specific typography */
+
+.smc-competition {
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+}
+
+.smc-numeric {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* =========================================
+   EXISTING APPLICATION ANIMATIONS
+   ========================================= */
 
 @keyframes shimmer {
   100% {
@@ -73,5 +171,11 @@ body {
   100% {
     transform: translateY(140px) scale(0.35);
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
