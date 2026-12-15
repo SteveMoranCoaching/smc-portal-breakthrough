@@ -186,17 +186,20 @@ export default function CoachSessionEntryForm({
 
       {selectedSession ? (
         <WorkoutSessionForm
-          key={`${programmeId}-${selectedSession.id}`}
-          session={selectedSession}
-          programmeId={programmeId}
-          userId={userId}
-          previousLogs={previousLogs}
-          exerciseDemos={exerciseDemos}
-          existingLogs={[]}
-          mode="coach"
-          coachClientId={clientId}
-          onCoachSave={onCoachSave}
-        />
+  key={`${programmeId}-${selectedSession.id}`}
+  session={selectedSession}
+  programmeId={programmeId}
+  userId={userId}
+  previousLogs={previousLogs.filter(
+    (log) =>
+      String(log.session_id) !== String(selectedSession.id)
+  )}
+  exerciseDemos={exerciseDemos}
+  existingLogs={[]}
+  mode="coach"
+  coachClientId={clientId}
+  onCoachSave={onCoachSave}
+/>
       ) : (
         <section className={`${card} p-4 sm:p-5`}>
           <p className="text-sm font-bold text-white/50">

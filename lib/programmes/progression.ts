@@ -171,10 +171,9 @@ export function getNextProgrammeSession({
         !completedSessionIds.has(session.id)
     ) ||
     sessions.find(
-      (session) =>
-        !completedSessionIds.has(session.id)
-    ) ||
-    sessions[0] ||
-    null
+  (session) =>
+    !completedSessionIds.has(session.id)
+) ||
+null
   )
 }

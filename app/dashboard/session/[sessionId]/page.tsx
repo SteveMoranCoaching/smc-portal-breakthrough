@@ -97,11 +97,12 @@ export default async function SessionPage({
     matchedSession.exercises?.map((exercise: any) => exercise.name) || []
 
   const { data: previousLogs } = await supabase
-    .from("workout_logs")
-    .select("id, exercise_name, sets_completed, created_at")
-    .eq("user_id", user.id)
-    .in("exercise_name", exerciseNames)
-    .order("created_at", { ascending: false })
+  .from("workout_logs")
+  .select("id, exercise_name, sets_completed, created_at, coach_feedback")
+  .eq("user_id", user.id)
+  .neq("session_id", sessionId)
+  .in("exercise_name", exerciseNames)
+  .order("created_at", { ascending: false })
 
   const { data: demoRows, error: demoError } =
   exerciseNames.length > 0

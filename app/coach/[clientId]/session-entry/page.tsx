@@ -55,10 +55,10 @@ export default async function CoachSessionEntryPage({
     .order("created_at", { ascending: false })
 
   const { data: previousLogs } = await supabase
-    .from("workout_logs")
-    .select("id, exercise_name, sets_completed, created_at, session_id, programme_id")
-    .eq("user_id", client.user_id)
-    .order("created_at", { ascending: false })
+  .from("workout_logs")
+  .select("id, exercise_name, sets_completed, created_at, session_id, programme_id, coach_feedback")
+  .eq("user_id", client.user_id)
+  .order("created_at", { ascending: false })
 
     const { data: demoRows, error: demoError } = await supabase
   .from("exercise_demo_videos")

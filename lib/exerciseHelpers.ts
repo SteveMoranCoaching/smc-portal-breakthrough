@@ -30,23 +30,52 @@ export function getPrescribedSetCount(exercise: any) {
   return match?.[1] ? Number(match[1]) : 1
 }
 
+export function getPreviousSessionsForExercise(
+  previousLogs: any[],
+  exerciseName: string
+) {
+  return previousLogs
+    .filter(
+      (log) =>
+        String(log?.exercise_name || "").trim().toLowerCase() ===
+        String(exerciseName || "").trim().toLowerCase()
+    )
+    .sort(
+      (a, b) =>
+        new Date(b?.created_at || 0).getTime() -
+        new Date(a?.created_at || 0).getTime()
+    )
+}
+
 export function getPreviousLogForExercise(
   previousLogs: any[],
   exerciseName: string
 ) {
-  const matchingLogs = previousLogs.filter(
-    (log) =>
-      String(log.exercise_name || "").trim().toLowerCase() ===
-      String(exerciseName || "").trim().toLowerCase()
+  return (
+    getPreviousSessionsForExercise(
+      previousLogs,
+      exerciseName
+    ).find(
+      (log) =>
+        Array.isArray(log.sets_completed) &&
+        log.sets_completed.length > 0
+    ) || null
   )
+}
 
-  const withFeedback = matchingLogs.find(
-    (log) =>
-      log.coach_feedback &&
-      String(log.coach_feedback).trim() !== ""
+export function getPreviousFeedbackLogForExercise(
+  previousLogs: any[],
+  exerciseName: string
+) {
+  return (
+    getPreviousSessionsForExercise(
+      previousLogs,
+      exerciseName
+    ).find(
+      (log) =>
+        String(log.coach_feedback || "").trim() !== ""
+    ) || null
   )
-
-  return withFeedback || matchingLogs[0] || null
 }
 
 export function getDemoForExercise(

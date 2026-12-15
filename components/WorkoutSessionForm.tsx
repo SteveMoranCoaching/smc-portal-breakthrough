@@ -26,6 +26,8 @@ import {
   getExerciseDisplayLabel,
   getPreviousCoachFeedback,
   getPreviousLogForExercise,
+  getPreviousSessionsForExercise,
+  getPreviousFeedbackLogForExercise,
 } from "@/lib/exerciseHelpers"
 import {
   hasSetData,
@@ -923,25 +925,33 @@ setMessage("")
           if (!isMainExercise(ex)) return null
 
           const exerciseName = ex?.name || `Exercise ${exerciseIndex + 1}`
-          const previousLog = getPreviousLogForExercise(previousLogs, exerciseName)
-          const previousPerformance = getPreviousPerformance(previousLog)
-          const previousCoachFeedback = getPreviousCoachFeedback(previousLog)
-          const previousSessions = previousLogs
-  .filter(
-    (log: any) =>
-      String(log?.exercise_name || "")
-        .toLowerCase()
-        .trim() ===
-      String(exerciseName)
-        .toLowerCase()
-        .trim()
+          const previousLog = getPreviousLogForExercise(
+  previousLogs,
+  exerciseName
+)
+
+const previousPerformance =
+  getPreviousPerformance(previousLog)
+
+const previousCoachFeedback =
+  getPreviousCoachFeedback(
+    getPreviousFeedbackLogForExercise(
+      previousLogs,
+      exerciseName
+    )
   )
-  .sort(
-    (a: any, b: any) =>
-      new Date(b?.created_at || 0).getTime() -
-      new Date(a?.created_at || 0).getTime()
+
+const previousSessions =
+  getPreviousSessionsForExercise(
+    previousLogs,
+    exerciseName
   )
-  .slice(0, 3)
+    .filter(
+      (log) =>
+        Array.isArray(log.sets_completed) &&
+        log.sets_completed.length > 0
+    )
+    .slice(0, 3)
           const demo = getDemoForExercise(exerciseDemos, exerciseName)
           const warmupEnabled = demo?.warmup_enabled === true
 const barMathEnabled = demo?.bar_math_enabled === true
