@@ -250,7 +250,7 @@ export default async function AchievementsPage() {
                       key={achievement.code}
                       className={`relative overflow-hidden rounded-[1.15rem] border p-2.5 transition ${
                         isUnlocked
-                          ? "border-smc-gold/35 bg-[linear-gradient(180deg,rgba(212,175,55,0.16),rgba(255,255,255,0.035))] shadow-[0_12px_30px_rgba(212,175,55,0.08)]"
+                          ? "border-smc-gold/35 bg-[linear-gradient(180deg,rgba(201,164,92,0.16),rgba(255,255,255,0.035))] shadow-[0_12px_30px_rgba(201,164,92,0.08)]"
                           : "border-[rgba(255,255,255,0.06)] bg-black/24 opacity-55"
                       }`}
                     >

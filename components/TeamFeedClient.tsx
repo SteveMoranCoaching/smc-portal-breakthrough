@@ -304,7 +304,7 @@ export default function TeamFeedClient({
   return (
     <section className="relative flex flex-col gap-3 pt-2">
       {toast && (
-        <div className="fixed left-1/2 top-5 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-2xl border border-smc-gold/40 bg-black/95 px-4 py-3 text-center text-sm font-bold text-smc-text shadow-[0_0_28px_rgba(212,175,55,0.22)] backdrop-blur">
+        <div className="fixed left-1/2 top-5 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-2xl border border-smc-gold/40 bg-black/95 px-4 py-3 text-center text-sm font-bold text-smc-text shadow-[0_0_28px_rgba(201,164,92,0.22)] backdrop-blur">
           {toast}
         </div>
       )}
@@ -393,7 +393,7 @@ export default function TeamFeedClient({
                           }
                           className={`flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full border px-3 py-2 text-xs font-bold transition active:scale-[0.98] ${
                             isSelected
-                              ? "border-smc-gold bg-smc-gold text-black shadow-[0_0_12px_rgba(212,175,55,0.35)]"
+                              ? "border-smc-gold bg-smc-gold text-black shadow-[0_0_12px_rgba(201,164,92,0.35)]"
                               : `border ${softBorder} bg-smc-card text-smc-muted hover:border-smc-gold hover:text-smc-text`
                           }`}
                         >

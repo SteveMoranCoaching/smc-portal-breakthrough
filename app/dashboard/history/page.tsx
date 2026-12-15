@@ -75,7 +75,7 @@ export default async function ExerciseHistoryPage() {
   return (
     <main className="min-h-screen bg-black px-4 pb-28 pt-6 text-white">
       <section className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-        <div className="relative overflow-hidden rounded-[1.8rem] border border-white/[0.08] bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.2),transparent_34%),linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-5 shadow-[0_22px_60px_rgba(0,0,0,0.75)]">
+        <div className="relative overflow-hidden rounded-[1.8rem] border border-white/[0.08] bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.2),transparent_34%),linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-5 shadow-[0_22px_60px_rgba(0,0,0,0.75)]">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-smc-gold">
@@ -156,7 +156,7 @@ export default async function ExerciseHistoryPage() {
                 href={`/dashboard/history/${encodeURIComponent(exercise.name)}`}
                 className={`${shellCard} block p-4`}
               >
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.16),transparent_34%)]" />
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(201,164,92,0.16),transparent_34%)]" />
                 <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
                 <div className="relative z-10">

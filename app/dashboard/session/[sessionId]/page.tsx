@@ -22,7 +22,7 @@ export default async function SessionPage({
 
   if (!user) {
     return (
-      <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.10),transparent_32%),#050505] px-3 py-4 text-white">
+      <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.10),transparent_32%),#050505] px-3 py-4 text-white">
         <div className={`${shellCard} mx-auto w-full max-w-5xl`}>
           <div className="relative z-10 text-sm text-smc-muted">
             You must be logged in.
@@ -65,7 +65,7 @@ export default async function SessionPage({
 
   if (error || !matchedProgramme || !matchedSession) {
     return (
-      <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.10),transparent_32%),#050505] px-3 py-4 text-white">
+      <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.10),transparent_32%),#050505] px-3 py-4 text-white">
         <div className={`${shellCard} mx-auto w-full max-w-5xl`}>
           <div className="relative z-10">
             <h1 className="text-lg font-black tracking-tight">
@@ -83,7 +83,7 @@ export default async function SessionPage({
 
             <Link
               href="/dashboard/workouts"
-              className="mt-4 inline-flex min-h-[42px] items-center justify-center rounded-[1rem] bg-smc-gold px-4 py-2.5 text-xs font-black uppercase tracking-[0.14em] text-black shadow-[0_0_24px_rgba(212,175,55,0.22)] transition hover:brightness-110 active:scale-[0.98]"
+              className="mt-4 inline-flex min-h-[42px] items-center justify-center rounded-[1rem] bg-smc-gold px-4 py-2.5 text-xs font-black uppercase tracking-[0.14em] text-black shadow-[0_0_24px_rgba(201,164,92,0.22)] transition hover:brightness-110 active:scale-[0.98]"
             >
               Back to workouts
             </Link>
@@ -151,7 +151,7 @@ if (demoError) {
   )
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.10),transparent_32%),#050505] px-3 py-4 pb-40 text-white">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.10),transparent_32%),#050505] px-3 py-4 pb-40 text-white">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <Link

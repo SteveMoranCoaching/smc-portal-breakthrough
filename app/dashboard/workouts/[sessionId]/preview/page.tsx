@@ -356,7 +356,7 @@ export default async function PreviewSessionPage({
   )
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.10),transparent_32%),#050505] px-3 py-4 pb-32 text-white">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.10),transparent_32%),#050505] px-3 py-4 pb-32 text-white">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <Link
@@ -453,7 +453,7 @@ export default async function PreviewSessionPage({
           <div className="sticky bottom-3 z-20 rounded-[1.35rem] border border-white/[0.07] bg-black/80 p-2 shadow-[0_-10px_32px_rgba(0,0,0,0.7)] backdrop-blur-xl">
             <Link
               href={`/dashboard/workouts/${session.id}`}
-              className="flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-smc-gold px-5 py-3 text-sm font-black text-black shadow-[0_0_24px_rgba(212,175,55,0.22)] transition hover:bg-smc-gold-soft active:scale-[0.98]"
+              className="flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-smc-gold px-5 py-3 text-sm font-black text-black shadow-[0_0_24px_rgba(201,164,92,0.22)] transition hover:bg-smc-gold-soft active:scale-[0.98]"
             >
               Start Workout
             </Link>

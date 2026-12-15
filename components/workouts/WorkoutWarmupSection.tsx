@@ -152,7 +152,7 @@ export default function WorkoutWarmupSection({
                       className="h-full w-full object-cover opacity-80 transition group-hover:scale-[1.03] group-hover:opacity-100"
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_center,rgba(212,175,55,0.10),transparent_55%),#070707] px-4 text-center">
+                    <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_center,rgba(201,164,92,0.10),transparent_55%),#070707] px-4 text-center">
                       <p className="text-[10px] font-black uppercase tracking-[0.18em] text-smc-gold/65">
                         Demo coming soon
                       </p>
@@ -169,7 +169,7 @@ export default function WorkoutWarmupSection({
 
                   {demo?.video_url && (
                     <div className="absolute bottom-2 right-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full border border-smc-gold/60 bg-black/55 text-smc-gold shadow-[0_0_14px_rgba(212,175,55,0.20)] backdrop-blur">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full border border-smc-gold/60 bg-black/55 text-smc-gold shadow-[0_0_14px_rgba(201,164,92,0.20)] backdrop-blur">
                         <svg
                           viewBox="0 0 24 24"
                           className="h-3.5 w-3.5 fill-current"

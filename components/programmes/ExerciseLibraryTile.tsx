@@ -28,7 +28,7 @@ export default function ExerciseLibraryTile({
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
         </div>
       ) : (
-        <div className="flex h-16 items-center justify-center bg-[radial-gradient(circle_at_center,rgba(212,175,55,0.10),transparent_55%),#080808]">
+        <div className="flex h-16 items-center justify-center bg-[radial-gradient(circle_at_center,rgba(201,164,92,0.10),transparent_55%),#080808]">
           <span className="text-lg font-black text-smc-gold/45">
             +
           </span>

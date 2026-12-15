@@ -29,7 +29,7 @@ export default async function MediaInvitationsPage() {
   return (
     <div className="space-y-5 pb-10">
       <header className="relative overflow-hidden rounded-[1.5rem] border border-smc-gold/25 bg-black p-5 sm:p-7">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_10%,rgba(212,175,55,0.18),transparent_40%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_10%,rgba(201,164,92,0.18),transparent_40%)]" />
 
         <div className="relative">
           <Link

@@ -228,7 +228,7 @@ export default function MessageComposer({
       <button
         type="submit"
         disabled={!canSend}
-        className="min-h-[44px] w-full rounded-[1rem] bg-smc-gold px-5 py-2.5 text-sm font-black text-black shadow-[0_0_20px_rgba(212,175,55,0.18)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35"
+        className="min-h-[44px] w-full rounded-[1rem] bg-smc-gold px-5 py-2.5 text-sm font-black text-black shadow-[0_0_20px_rgba(201,164,92,0.18)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35"
       >
         {sending ? "Sending..." : "Send Message"}
       </button>

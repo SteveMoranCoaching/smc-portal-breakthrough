@@ -218,7 +218,7 @@ export default function ExerciseMetadataFields({
             type="checkbox"
             name="warmupEnabled"
             defaultChecked={warmupEnabled}
-            className="h-5 w-5 accent-[#d4af37]"
+            className="h-5 w-5 accent-[#C9A45C]"
           />
           Generate automatic warm-up sets
         </label>
@@ -228,7 +228,7 @@ export default function ExerciseMetadataFields({
             type="checkbox"
             name="barMathEnabled"
             defaultChecked={barMathEnabled}
-            className="h-5 w-5 accent-[#d4af37]"
+            className="h-5 w-5 accent-[#C9A45C]"
           />
           Enable bar maths
         </label>
@@ -294,7 +294,7 @@ export default function ExerciseMetadataFields({
                   name="secondaryMuscles"
                   value={muscle}
                   defaultChecked={secondaryMuscles.includes(muscle)}
-                  className="h-4 w-4 accent-[#d4af37]"
+                  className="h-4 w-4 accent-[#C9A45C]"
                 />
                 {muscle}
               </label>
@@ -319,7 +319,7 @@ export default function ExerciseMetadataFields({
           type="checkbox"
           name="isFavourite"
           defaultChecked={isFavourite}
-          className="h-5 w-5 accent-[#d4af37]"
+          className="h-5 w-5 accent-[#C9A45C]"
         />
       </label>
     </div>

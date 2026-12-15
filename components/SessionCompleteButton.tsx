@@ -86,14 +86,14 @@ export default function SessionCompleteButton({
             onChange={(e) =>
               setRating(e.target.value ? Number(e.target.value) : null)
             }
-            className="w-full rounded-2xl border border-[rgba(255,255,255,0.07)] bg-[rgba(0,0,0,0.24)] p-4 text-sm font-semibold text-white outline-none placeholder:text-white/25 focus:border-smc-gold/70 focus:shadow-[0_0_18px_rgba(212,175,55,0.12)]"
+            className="w-full rounded-2xl border border-[rgba(255,255,255,0.07)] bg-[rgba(0,0,0,0.24)] p-4 text-sm font-semibold text-white outline-none placeholder:text-white/25 focus:border-smc-gold/70 focus:shadow-[0_0_18px_rgba(201,164,92,0.12)]"
           />
 
           <textarea
             placeholder="Optional notes..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="min-h-24 w-full rounded-2xl border border-[rgba(255,255,255,0.07)] bg-[rgba(0,0,0,0.24)] p-4 text-sm text-white outline-none placeholder:text-white/25 focus:border-smc-gold/70 focus:shadow-[0_0_18px_rgba(212,175,55,0.12)]"
+            className="min-h-24 w-full rounded-2xl border border-[rgba(255,255,255,0.07)] bg-[rgba(0,0,0,0.24)] p-4 text-sm text-white outline-none placeholder:text-white/25 focus:border-smc-gold/70 focus:shadow-[0_0_18px_rgba(201,164,92,0.12)]"
           />
 
           {message && (
@@ -106,7 +106,7 @@ export default function SessionCompleteButton({
             type="button"
             onClick={handleSubmit}
             disabled={loading}
-            className="block w-full rounded-2xl bg-smc-gold px-4 py-3 text-center text-sm font-extrabold text-black shadow-[0_0_24px_rgba(212,175,55,0.22)] transition hover:brightness-110 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+            className="block w-full rounded-2xl bg-smc-gold px-4 py-3 text-center text-sm font-extrabold text-black shadow-[0_0_24px_rgba(201,164,92,0.22)] transition hover:brightness-110 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
           >
             {loading ? "Saving..." : "Confirm session complete"}
           </button>

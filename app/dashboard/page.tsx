@@ -1,4 +1,4 @@
-import Image from "next/image"
+import SMCLogo from "@/components/brand/SMCLogo"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createSupabaseServerClient } from "@/lib/supabaseServer"
@@ -15,10 +15,10 @@ export const dynamic = "force-dynamic"
 const softBorder = "border-[rgba(255,255,255,0.08)]"
 
 const glassCard =
-  "relative overflow-hidden rounded-[1.55rem] border border-[rgba(255,255,255,0.08)] bg-[linear-gradient(180deg,rgba(255,255,255,0.052),rgba(255,255,255,0.018))] shadow-[0_14px_34px_rgba(0,0,0,0.66)]"
+  "relative overflow-hidden rounded-smc-lg border border-smc-border bg-smc-card"
 
 const labelStyle =
-  "text-[8px] font-semibold uppercase tracking-[0.24em] text-smc-gold"
+  "text-[10px] font-semibold uppercase tracking-[0.18em] text-smc-gold"
 
 function Icon({
   type,
@@ -823,105 +823,99 @@ const closestAchievements = achievementProgress
     },
   ].sort((a, b) => a.priority - b.priority)
 
-  return (
-    <div className="flex flex-col gap-2.5">
+    return (
+    <div className="smc-competition flex flex-col gap-4">
 
-      <section className="relative px-1 pt-0">
-        <div className="relative min-h-[118px]">
-          <div className="absolute -left-4 top-2 h-[94px] w-[94px] overflow-hidden rounded-full border border-smc-gold/35 bg-zinc-950 shadow-[0_0_24px_rgba(212,175,55,0.12)]">
-            <Image
-              src="/images/steve-avatar.jpeg"
-              alt="Steve Moran"
-              fill
-              sizes="94px"
-              className="object-cover grayscale"
-              priority
-            />
-          </div>
+      <section className="rounded-smc-lg border border-smc-border bg-smc-panel p-4 sm:p-5">
 
-          <div className="grid grid-cols-[42px_1fr_42px] items-start gap-3">
-            <div />
+        <div className="flex items-center justify-between gap-3">
 
-            <div className="mt-8 flex items-center justify-center gap-2.5">
-              <p className="text-[1.65rem] font-black tracking-[-0.08em] text-smc-gold">
-                SMC
+          <div className="flex min-w-0 items-center gap-3">
+            <SMCLogo size={58} decorative />
+
+            <div className="min-w-0">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-smc-gold">
+                Steve Moran Coaching
               </p>
 
-              <div className="h-6 w-px bg-smc-gold/35" />
-
-              <p className="text-[7.5px] font-bold uppercase leading-[0.88rem] tracking-[0.28em] text-smc-text">
-                Steve Moran
-                <br />
-                Coaching
+              <p className="mt-1 text-base font-semibold text-smc-text">
+                Athlete Portal
               </p>
-            </div>
-
-            <div className="relative z-20 mt-3 flex flex-col items-center gap-2">
-              <Link
-  href="#streak"
-  className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-[0_0_20px_rgba(212,175,55,0.12)] transition active:scale-[0.96] ${
-    adherenceStreak > 0
-      ? "border-smc-gold/35 bg-smc-gold/10 text-smc-gold"
-      : "border-white/[0.08] bg-black/35 text-smc-muted-soft"
-  }`}
-  aria-label="View adherence streak"
->
-  <Icon type="flame" className="h-4.5 w-4.5" />
-
-  {adherenceStreak > 0 && (
-    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-smc-gold px-1.5 text-[10px] font-black text-black shadow-[0_0_10px_rgba(212,175,55,0.75)]">
-      {adherenceStreak}
-    </span>
-  )}
-</Link>
-
-              <Link
-                href="/dashboard/pbs"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-smc-gold/25 bg-black/35 text-smc-gold shadow-[0_0_18px_rgba(212,175,55,0.08)] transition active:scale-[0.96]"
-                aria-label="Open PBs"
-              >
-                <Icon type="trophy" className="h-4.5 w-4.5" />
-              </Link>
             </div>
           </div>
 
-          <div className="relative z-10 mt-1 text-center">
-            <h1 className="text-[1.45rem] font-black leading-[0.98] tracking-[-0.055em] text-smc-text">
-              Welcome back,
-              <br />
-              <span className="text-smc-gold">
-                {client?.name || "Athlete"}
-              </span>
-            </h1>
+          <div className="flex shrink-0 items-center gap-2">
 
-            <form
-  action="/auth/sign-out"
-  method="post"
-  className="mt-3 flex justify-center"
->
-  <button
-  type="submit"
-  className="inline-flex items-center rounded-full border border-white/[0.08] bg-black/25 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.18em] text-smc-muted-soft transition hover:border-smc-gold/25 hover:text-smc-gold active:scale-[0.98]"
->
-  Log Out
-</button>
-</form>
+            <Link
+              href="#streak"
+              aria-label="View adherence streak"
+              className={`relative flex h-10 w-10 items-center justify-center rounded-smc-md border transition ${
+                adherenceStreak > 0
+                  ? "border-smc-gold/30 bg-smc-gold/10 text-smc-gold"
+                  : "border-smc-border bg-smc-card text-smc-muted"
+              }`}
+            >
+              <Icon type="flame" className="h-5 w-5" />
 
-<NotificationPermissionButton />
+              {adherenceStreak > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-smc-gold px-1 text-[10px] font-bold text-black">
+                  {adherenceStreak}
+                </span>
+              )}
+            </Link>
 
-            <p className="mt-1.5 text-[12px] leading-5 text-smc-muted">
-              {unreadFeedbackCount > 0
-                ? "Steve has fresh feedback waiting for you."
-                : checkInDue
-                  ? "Your weekly check-in is ready when you are."
-                  : progressPercent === 100 && totalCount > 0
-                    ? "Programme complete. Strong work."
-                    : sessionsLeft > 0
-                      ? progressMessage
-                      : "Here’s what needs doing next."}
-            </p>
+            <Link
+              href="/dashboard/pbs"
+              aria-label="Open PBs"
+              className="flex h-10 w-10 items-center justify-center rounded-smc-md border border-smc-border bg-smc-card text-smc-gold transition hover:border-smc-gold/30"
+            >
+              <Icon type="trophy" className="h-5 w-5" />
+            </Link>
+
           </div>
         </div>
+
+        <div className="mt-5 border-t border-smc-border pt-5">
+
+          <p className="text-sm font-medium text-smc-muted">
+            Welcome back,
+          </p>
+
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-smc-text sm:text-3xl">
+            {client?.name || "Athlete"}
+          </h1>
+
+          <p className="mt-2 text-sm leading-6 text-smc-muted">
+            {unreadFeedbackCount > 0
+              ? "Steve has fresh feedback waiting for you."
+              : checkInDue
+                ? "Your weekly check-in is ready when you are."
+                : progressPercent === 100 && totalCount > 0
+                  ? "Programme complete. Strong work."
+                  : sessionsLeft > 0
+                    ? progressMessage
+                    : "Here’s what needs doing next."}
+          </p>
+
+          <div className="mt-4">
+            <NotificationPermissionButton />
+          </div>
+
+          <form
+            action="/auth/sign-out"
+            method="post"
+            className="mt-3 flex justify-end"
+          >
+            <button
+              type="submit"
+              className="rounded-smc-sm px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-smc-muted transition hover:text-smc-gold"
+            >
+              Log Out
+            </button>
+          </form>
+
+        </div>
+
       </section>
 
       <section className={`${glassCard} mt-0.5 p-3`}>
@@ -955,7 +949,7 @@ const closestAchievements = achievementProgress
 
               <Link
   href="/dashboard/history/feedback"
-                className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-[1.15rem] bg-smc-gold px-5 text-center text-sm font-black text-black shadow-[0_0_24px_rgba(212,175,55,0.2)] transition active:scale-[0.99]"
+                className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-[1.15rem] bg-smc-gold px-5 text-center text-sm font-black text-black shadow-[0_0_24px_rgba(201,164,92,0.2)] transition active:scale-[0.99]"
               >
                 View Feedback <span className="ml-3 text-lg">→</span>
               </Link>
@@ -979,7 +973,7 @@ const closestAchievements = achievementProgress
 
               <Link
                 href="/dashboard/check-ins"
-                className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-[1.15rem] bg-smc-gold px-5 text-center text-sm font-black text-black shadow-[0_0_24px_rgba(212,175,55,0.2)] transition active:scale-[0.99]"
+                className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-[1.15rem] bg-smc-gold px-5 text-center text-sm font-black text-black shadow-[0_0_24px_rgba(201,164,92,0.2)] transition active:scale-[0.99]"
               >
                 Start Check-In <span className="ml-3 text-lg">→</span>
               </Link>
@@ -1015,7 +1009,7 @@ const closestAchievements = achievementProgress
 
               <Link
                 href={`/dashboard/session/${nextWorkout.id}?programmeId=${currentProgramme.id}`}
-                className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-[1.15rem] bg-smc-gold px-5 text-center text-sm font-black text-black shadow-[0_0_24px_rgba(212,175,55,0.2)] transition active:scale-[0.99]"
+                className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-[1.15rem] bg-smc-gold px-5 text-center text-sm font-black text-black shadow-[0_0_24px_rgba(201,164,92,0.2)] transition active:scale-[0.99]"
               >
                 Start Workout <span className="ml-3 text-lg">→</span>
               </Link>
@@ -1094,7 +1088,7 @@ const closestAchievements = achievementProgress
 
           <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-black/70 ring-1 ring-[rgba(255,255,255,0.06)]">
             <div
-              className="h-full rounded-full bg-smc-gold shadow-[0_0_16px_rgba(212,175,55,0.5)] transition-all duration-500"
+              className="h-full rounded-full bg-smc-gold shadow-[0_0_16px_rgba(201,164,92,0.5)] transition-all duration-500"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -1128,7 +1122,7 @@ const closestAchievements = achievementProgress
             </p>
           </div>
 
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-smc-gold/30 bg-smc-gold/10 text-smc-gold shadow-[0_0_26px_rgba(212,175,55,0.16)]">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-smc-gold/30 bg-smc-gold/10 text-smc-gold shadow-[0_0_26px_rgba(201,164,92,0.16)]">
             <Icon type="flame" className="h-6 w-6" />
           </div>
         </div>

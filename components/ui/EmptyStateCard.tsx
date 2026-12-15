@@ -21,7 +21,7 @@ export default function EmptyStateCard({
     <div
       className={`relative overflow-hidden rounded-[1.6rem] border border-white/[0.07] bg-[linear-gradient(180deg,rgba(255,255,255,0.065),rgba(255,255,255,0.02))] p-5 shadow-[0_18px_48px_rgba(0,0,0,0.78)] ${className}`}
     >
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.16),transparent_36%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(201,164,92,0.16),transparent_36%)]" />
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
       <div className="relative z-10">

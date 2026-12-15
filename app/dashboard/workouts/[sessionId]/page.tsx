@@ -132,7 +132,7 @@ export default async function SessionPage({
   )
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.10),transparent_32%),#050505] px-3 py-4 pb-[calc(10rem+env(safe-area-inset-bottom))] text-white">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.10),transparent_32%),#050505] px-3 py-4 pb-[calc(10rem+env(safe-area-inset-bottom))] text-white">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <Link

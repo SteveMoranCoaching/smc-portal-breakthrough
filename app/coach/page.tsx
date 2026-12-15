@@ -9,6 +9,7 @@ import {
   getFlagLabel,
 } from "@/lib/coachIntelligence"
 import ProgrammeWeekProgressCell from "@/components/ProgrammeWeekProgressCell"
+import { getReviewCounts } from "@/lib/coach/getReviewCounts"
 
 export const dynamic = "force-dynamic"
 
@@ -335,21 +336,7 @@ if (clientUserIds.length > 0) {
     unreviewedCountMap[client.user_id] = 0
   })
 
-  const unreviewedSessionKeys = new Set<string>()
-
-;(workoutLogs || [])
-  .filter((log: any) => !log.reviewed && log.session_id)
-  .forEach((log: any) => {
-    unreviewedSessionKeys.add(`${log.user_id}-${log.session_id}`)
-  })
-
-;(videos || [])
-  .filter((video: any) => !video.reviewed && video.session_id)
-  .forEach((video: any) => {
-    unreviewedSessionKeys.add(`${video.user_id}-${video.session_id}`)
-  })
-
-const newSessionReviewCount = unreviewedSessionKeys.size
+  const reviewCounts = await getReviewCounts(supabase)
 
 const newVideoCount = videos?.filter((video) => !video.reviewed).length || 0
 const newLogCount = workoutLogs?.filter((log) => !log.reviewed).length || 0
@@ -358,8 +345,7 @@ const newCheckInCount =
 const pendingPBCount = pendingPBs?.length || 0
 const unreadMessageCount = unreadMessages || 0
 
-const reviewQueueCount =
-  newSessionReviewCount + newCheckInCount
+const reviewQueueCount = reviewCounts.total
 
 const totalNewItems =
   reviewQueueCount + unreadMessageCount + pendingPBCount
@@ -674,8 +660,8 @@ const cells = programmeForecastWeeks.map((week) =>
 
       <section className="relative overflow-hidden rounded-[1.45rem] border border-smc-gold/25 bg-black p-3 shadow-[0_20px_50px_rgba(0,0,0,0.82)]">
         <div className="absolute inset-0 bg-[url('/images/coach-hero-placeholder.png')] bg-cover bg-center opacity-55 saturate-[1.08] contrast-[1.08]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,rgba(212,175,55,0.25),transparent_30%),linear-gradient(90deg,rgba(0,0,0,0.9),rgba(0,0,0,0.64),rgba(0,0,0,0.36)),linear-gradient(180deg,rgba(0,0,0,0.08),rgba(0,0,0,0.9))]" />
-        <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.06),transparent_28%,rgba(212,175,55,0.06)_72%,transparent)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,rgba(201,164,92,0.25),transparent_30%),linear-gradient(90deg,rgba(0,0,0,0.9),rgba(0,0,0,0.64),rgba(0,0,0,0.36)),linear-gradient(180deg,rgba(0,0,0,0.08),rgba(0,0,0,0.9))]" />
+        <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.06),transparent_28%,rgba(201,164,92,0.06)_72%,transparent)]" />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-smc-gold/80 to-transparent" />
         <div className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-r from-transparent via-smc-gold/35 to-transparent" />
 
@@ -718,7 +704,7 @@ const cells = programmeForecastWeeks.map((week) =>
           ? "/coach/messages"
           : "/coach/calendar"
   }
-  className="inline-flex min-h-[36px] items-center justify-center rounded-[0.9rem] bg-smc-gold px-4 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-black shadow-[0_0_26px_rgba(212,175,55,0.34)] transition hover:brightness-110 active:scale-[0.98]"
+  className="inline-flex min-h-[36px] items-center justify-center rounded-[0.9rem] bg-smc-gold px-4 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-black shadow-[0_0_26px_rgba(201,164,92,0.34)] transition hover:brightness-110 active:scale-[0.98]"
 >
   {reviewQueueCount > 0
     ? "Start Review"
@@ -1038,7 +1024,7 @@ const progress = isPreviousWeek
       {coachAttentionItems.length > 0 && (
         <section className="relative overflow-hidden rounded-[1.25rem] border border-smc-gold/16 bg-black p-3 shadow-[0_16px_38px_rgba(0,0,0,0.72)]">
           <div className="absolute inset-0 bg-[url('/images/coach-priority-placeholder.png')] bg-cover bg-center opacity-34 saturate-[0.9] contrast-[1.08]" />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_10%,rgba(212,175,55,0.16),transparent_34%),radial-gradient(circle_at_88%_20%,rgba(239,68,68,0.12),transparent_26%),linear-gradient(90deg,rgba(0,0,0,0.9),rgba(0,0,0,0.68)),linear-gradient(180deg,rgba(0,0,0,0.18),rgba(0,0,0,0.94))]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_10%,rgba(201,164,92,0.16),transparent_34%),radial-gradient(circle_at_88%_20%,rgba(239,68,68,0.12),transparent_26%),linear-gradient(90deg,rgba(0,0,0,0.9),rgba(0,0,0,0.68)),linear-gradient(180deg,rgba(0,0,0,0.18),rgba(0,0,0,0.94))]" />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-smc-gold/50 to-transparent" />
 
           <div className="relative z-10">
@@ -1111,7 +1097,7 @@ const progress = isPreviousWeek
 
       <section className="relative overflow-hidden rounded-[1.1rem] border border-white/[0.06] bg-black p-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.62)]">
         <div className="absolute inset-0 bg-[url('/images/coach-activity-placeholder.png')] bg-cover bg-center opacity-20 saturate-[0.9] contrast-[1.05]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(212,175,55,0.12),transparent_30%),linear-gradient(180deg,rgba(0,0,0,0.72),rgba(0,0,0,0.92))]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(201,164,92,0.12),transparent_30%),linear-gradient(180deg,rgba(0,0,0,0.72),rgba(0,0,0,0.92))]" />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/18 to-transparent" />
 
         <div className="relative z-10">

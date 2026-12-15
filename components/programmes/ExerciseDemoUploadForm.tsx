@@ -178,7 +178,7 @@ thumbnailFailedRef.current
       <button
         type="submit"
         disabled={busy}
-        className="inline-flex min-h-[44px] w-full items-center justify-center rounded-2xl bg-smc-gold px-4 text-sm font-black text-black shadow-[0_0_18px_rgba(212,175,55,0.18)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex min-h-[44px] w-full items-center justify-center rounded-2xl bg-smc-gold px-4 text-sm font-black text-black shadow-[0_0_18px_rgba(201,164,92,0.18)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
       >
         {saving
           ? "Saving exercise..."

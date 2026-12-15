@@ -300,7 +300,7 @@ const thisWeekPlannerSessions = getSessionsForWeek(
 
       <section className={premiumCard}>
         <div className="relative z-10">
-          <div className="mb-3 h-0.5 w-12 rounded-full bg-smc-gold shadow-[0_0_14px_rgba(212,175,55,0.35)]" />
+          <div className="mb-3 h-0.5 w-12 rounded-full bg-smc-gold shadow-[0_0_14px_rgba(201,164,92,0.35)]" />
 
           <p className="text-[9px] uppercase tracking-[0.26em] text-smc-gold">
             Steve Moran Coaching
@@ -443,7 +443,7 @@ const thisWeekPlannerSessions = getSessionsForWeek(
 
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#080808] ring-1 ring-[rgba(255,255,255,0.06)]">
                 <div
-                  className="h-full rounded-full bg-smc-gold/90 shadow-[0_0_14px_rgba(212,175,55,0.35)] transition-all duration-700"
+                  className="h-full rounded-full bg-smc-gold/90 shadow-[0_0_14px_rgba(201,164,92,0.35)] transition-all duration-700"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>

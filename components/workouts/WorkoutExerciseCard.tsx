@@ -105,14 +105,14 @@ const demoIsOpen = hasDemo && activeTab === "demo"
     <div
       className={`${card} p-3 transition-all duration-300 ${
         exerciseComplete
-          ? "border-smc-gold/25 shadow-[0_0_28px_rgba(212,175,55,0.10)]"
+          ? "border-smc-gold/25 shadow-[0_0_28px_rgba(201,164,92,0.10)]"
           : ""
       }`}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-smc-gold/35 to-transparent" />
 
       {exerciseComplete && (
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.13),transparent_34%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(201,164,92,0.13),transparent_34%)]" />
       )}
 
       <div className="relative z-10">

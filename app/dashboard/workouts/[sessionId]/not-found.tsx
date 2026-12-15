@@ -2,7 +2,7 @@ import EmptyStateCard from "@/components/ui/EmptyStateCard"
 
 export default function NotFound() {
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.10),transparent_32%),#050505] px-3 py-4 text-white">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.10),transparent_32%),#050505] px-3 py-4 text-white">
       <div className="mx-auto w-full max-w-5xl">
         <EmptyStateCard
           eyebrow="Workout logger"

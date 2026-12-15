@@ -47,7 +47,7 @@ export default function ClosestAchievementsCard({
 
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-black/70 ring-1 ring-white/[0.06]">
                 <div
-                  className="h-full rounded-full bg-smc-gold shadow-[0_0_14px_rgba(212,175,55,0.45)]"
+                  className="h-full rounded-full bg-smc-gold shadow-[0_0_14px_rgba(201,164,92,0.45)]"
                   style={{ width: `${achievement.progress}%` }}
                 />
               </div>

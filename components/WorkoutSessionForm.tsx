@@ -816,7 +816,7 @@ setMessage("")
 
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
           <div
-            className="h-full rounded-full bg-smc-gold shadow-[0_0_14px_rgba(212,175,55,0.45)] transition-all duration-500"
+            className="h-full rounded-full bg-smc-gold shadow-[0_0_14px_rgba(201,164,92,0.45)] transition-all duration-500"
             style={{ width: `${sessionStats.progress}%` }}
           />
         </div>
@@ -1297,7 +1297,7 @@ const generatedWarmupsExpanded =
               type="button"
               onClick={() => handleSave()}
               disabled={saving || !sessionStats.hasAnyLoggedWork}
-              className="min-h-12 w-full rounded-2xl bg-smc-gold py-3 text-[15px] font-black text-black shadow-[0_0_20px_rgba(212,175,55,0.18)] transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
+              className="min-h-12 w-full rounded-2xl bg-smc-gold py-3 text-[15px] font-black text-black shadow-[0_0_20px_rgba(201,164,92,0.18)] transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
             >
               {getSaveButtonText()}
             </button>
@@ -1360,7 +1360,7 @@ const generatedWarmupsExpanded =
 
 {showCompletionModal && (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 px-4 py-6 backdrop-blur-xl">
-    <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-smc-gold/25 bg-[linear-gradient(180deg,rgba(20,20,20,0.98),rgba(3,3,3,0.99))] p-5 text-white shadow-[0_0_80px_rgba(212,175,55,0.16)]">
+    <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-smc-gold/25 bg-[linear-gradient(180deg,rgba(20,20,20,0.98),rgba(3,3,3,0.99))] p-5 text-white shadow-[0_0_80px_rgba(201,164,92,0.16)]">
 
       <div className="text-center">
         <p className="text-[10px] font-black uppercase tracking-[0.32em] text-smc-gold/80">
@@ -1446,7 +1446,7 @@ const generatedWarmupsExpanded =
   ))}
 </div>
     <div className="w-full max-w-sm">
-      <div className="overflow-hidden rounded-[2rem] border border-smc-gold/30 bg-black p-5 text-white shadow-[0_0_80px_rgba(212,175,55,0.18)]">
+      <div className="overflow-hidden rounded-[2rem] border border-smc-gold/30 bg-black p-5 text-white shadow-[0_0_80px_rgba(201,164,92,0.18)]">
         <div className="text-center">
           <p className="text-[11px] font-black uppercase tracking-[0.34em] text-smc-gold">
             Steve Moran Coaching
@@ -1457,7 +1457,7 @@ const generatedWarmupsExpanded =
           </h2>
 
           {biggestLift && (
-  <div className="mt-5 overflow-hidden rounded-[1.7rem] border border-smc-gold/30 bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.14),transparent_72%),#0a0a0a] p-5 text-left shadow-[0_0_40px_rgba(212,175,55,0.12)]">
+  <div className="mt-5 overflow-hidden rounded-[1.7rem] border border-smc-gold/30 bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.14),transparent_72%),#0a0a0a] p-5 text-left shadow-[0_0_40px_rgba(201,164,92,0.12)]">
     <p className="text-[10px] font-black uppercase tracking-[0.24em] text-smc-gold/75">
       Biggest Lift Today
     </p>
@@ -1552,11 +1552,11 @@ const generatedWarmupsExpanded =
 
       {complete && !showPBModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 px-5 py-6 backdrop-blur-xl">
-          <div className="relative w-full max-w-sm overflow-hidden rounded-[2rem] border border-smc-gold/25 bg-[linear-gradient(180deg,rgba(255,255,255,0.075),rgba(255,255,255,0.025))] p-5 text-center shadow-[0_0_80px_rgba(212,175,55,0.16)]">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.18),transparent_42%)]" />
+          <div className="relative w-full max-w-sm overflow-hidden rounded-[2rem] border border-smc-gold/25 bg-[linear-gradient(180deg,rgba(255,255,255,0.075),rgba(255,255,255,0.025))] p-5 text-center shadow-[0_0_80px_rgba(201,164,92,0.16)]">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.18),transparent_42%)]" />
 
             <div className="relative z-10">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-smc-gold/35 bg-smc-gold/[0.12] text-2xl text-smc-gold shadow-[0_0_34px_rgba(212,175,55,0.18)]">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-smc-gold/35 bg-smc-gold/[0.12] text-2xl text-smc-gold shadow-[0_0_34px_rgba(201,164,92,0.18)]">
                 ✓
               </div>
 
@@ -1619,7 +1619,7 @@ const generatedWarmupsExpanded =
       ? `/coach/${coachClientId}?tab=overview&coachSessionAdded=true`
       : "/dashboard"
   }
-  className="w-full rounded-2xl bg-smc-gold px-5 py-3 text-sm font-black text-black shadow-[0_0_30px_rgba(212,175,55,0.22)] transition active:scale-[0.98]"
+  className="w-full rounded-2xl bg-smc-gold px-5 py-3 text-sm font-black text-black shadow-[0_0_30px_rgba(201,164,92,0.22)] transition active:scale-[0.98]"
 >
   {isCoachMode ? "Return to Client" : "Return Home"}
 </Link>

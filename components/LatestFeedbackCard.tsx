@@ -70,7 +70,7 @@ export default function LatestFeedbackCard({
 
       {open && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 px-4 py-6 backdrop-blur-xl">
-          <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-smc-gold/25 bg-[#050505] p-5 text-white shadow-[0_0_70px_rgba(212,175,55,0.16)]">
+          <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-smc-gold/25 bg-[#050505] p-5 text-white shadow-[0_0_70px_rgba(201,164,92,0.16)]">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.26em] text-smc-gold">

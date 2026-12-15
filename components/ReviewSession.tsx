@@ -3,6 +3,10 @@
 import { useState } from "react"
 import Link from "next/link"
 import { supabase } from "@/lib/supabase"
+import ReviewQueueFilters, {
+  type ReviewFilter,
+} from "@/components/coach/ReviewQueueFilters"
+import { useRouter } from "next/navigation"
 
 type SetEntry = {
   weight?: string
@@ -210,12 +214,40 @@ export default function ReviewSession({
 }: {
   items: ReviewItem[]
 }) {
+  const router = useRouter()
   const [reviewItems, setReviewItems] = useState(items)
   const [savingId, setSavingId] = useState("")
   const [message, setMessage] = useState("")
   const [feedbackById, setFeedbackById] = useState<Record<string, string>>({})
 
-  const current = reviewItems[0]
+    const [filter, setFilter] = useState<ReviewFilter>("all")
+
+  const sessionCount = reviewItems.filter(
+    (item) => item.type === "session"
+  ).length
+
+  const checkInCount = reviewItems.filter(
+    (item) => item.type === "check-in"
+  ).length
+
+  const filteredItems = reviewItems.filter(
+    (item) => filter === "all" || item.type === filter
+  )
+
+  const current = filteredItems[0]
+
+  const queueFilters = (
+    <ReviewQueueFilters
+      filter={filter}
+      onChange={(nextFilter) => {
+        setFilter(nextFilter)
+        setMessage("")
+      }}
+      sessionCount={sessionCount}
+      checkInCount={checkInCount}
+      disabled={savingId !== ""}
+    />
+  )
 
     function scrollReviewToTop() {
 requestAnimationFrame(() => {
@@ -443,7 +475,8 @@ return prescribedExercise?.prescription || ""
           )
       )
 
-      scrollReviewToTop()
+      router.refresh()
+scrollReviewToTop()
     }
   }
 
@@ -504,35 +537,74 @@ return prescribedExercise?.prescription || ""
 
   setReviewItems((items) => items.filter((item) => item.id !== current.id))
   setMessage("Session reviewed.")
-  scrollReviewToTop()
+router.refresh()
+scrollReviewToTop()
 }
 
-  function skipSession() {
-  setReviewItems((items) => {
-    const updated = [...items.slice(1), items[0]]
+    function skipSession() {
+    if (!current || savingId !== "") return
 
-    requestAnimationFrame(() => {
-      window.scrollTo(0, 0)
+    setReviewItems((items) => {
+      const remaining = items.filter(
+        (item) =>
+          item.id !== current.id ||
+          item.type !== current.type
+      )
+
+      return [...remaining, current]
     })
 
-    return updated
-  })
-}
+    setMessage("")
+    scrollReviewToTop()
+  }
 
-  if (!current) {
+    if (!current) {
+    const allCaughtUp = reviewItems.length === 0
+
     return (
-      <section className="rounded-2xl border border-green-500/30 bg-green-500/10 p-8 text-center">
-        <p className="text-4xl">✅</p>
-        <h2 className="mt-4 text-2xl font-bold text-green-400">All caught up</h2>
-        <p className="mt-2 text-zinc-300">No sessions waiting for review.</p>
+      <>
+        {queueFilters}
 
-        <Link
-          href="/coach"
-          className="mt-6 inline-flex rounded-xl bg-yellow-500 px-4 py-2 font-semibold text-black transition hover:bg-yellow-400"
-        >
-          Back to dashboard
-        </Link>
-      </section>
+        <section className="smc-competition rounded-smc-lg border border-smc-border bg-smc-card p-8 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-smc-success/20 bg-smc-success/10 text-2xl text-smc-success">
+            ✓
+          </div>
+
+          <h2 className="mt-4 text-2xl font-bold text-white">
+            {allCaughtUp
+              ? "All caught up"
+              : filter === "session"
+                ? "All workouts reviewed"
+                : "All check-ins reviewed"}
+          </h2>
+
+          <p className="mt-2 text-sm text-smc-muted">
+            {allCaughtUp
+              ? "There are no outstanding reviews."
+              : "There are no outstanding reviews in this category."}
+          </p>
+
+          {allCaughtUp ? (
+            <Link
+              href="/coach"
+              className="mt-6 inline-flex rounded-smc-md bg-smc-gold px-5 py-3 text-sm font-semibold text-black transition hover:bg-smc-gold-soft"
+            >
+              Back to dashboard
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setFilter("all")
+                setMessage("")
+              }}
+              className="mt-6 rounded-smc-md bg-smc-gold px-5 py-3 text-sm font-semibold text-black transition hover:bg-smc-gold-soft"
+            >
+              View remaining reviews ({reviewItems.length})
+            </button>
+          )}
+        </section>
+      </>
     )
   }
 
@@ -573,7 +645,8 @@ return prescribedExercise?.prescription || ""
 
       setReviewItems((items) => items.filter((item) => item.id !== current.id))
       setMessage("Check-in reviewed.")
-      scrollReviewToTop()
+router.refresh()
+scrollReviewToTop()
     }
 
     const averageCalories = averageNumbers(
@@ -605,7 +678,10 @@ const totalCardio = totalNumbers(
 )
 
     return (
-  <section className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
+  <>
+    {queueFilters}
+
+    <section className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
         <p className="text-sm font-semibold text-yellow-400">
@@ -924,17 +1000,21 @@ const totalCardio = totalNumbers(
         </button>
       </div>
     </div>
-  </section>
+      </section>
+  </>
 )
-  }
+}
 
   const session = current as SessionReviewItem
 
   return (
+  <>
+    {queueFilters}
+
     <section className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-sm text-zinc-400">Session 1 of {reviewItems.length}</p>
+          <p className="text-sm text-zinc-400">{sessionCount} workout {sessionCount === 1 ? "review" : "reviews"} remaining</p>
           <h2 className="mt-1 text-2xl font-bold">{current.clientName}</h2>
           <p className="mt-1 text-sm text-zinc-400">
             {session.logs.length} logs · {session.videos.length} videos ·{" "}
@@ -1101,7 +1181,7 @@ const totalCardio = totalNumbers(
                   onClick={() =>
                     saveItemFeedback({ type: "video", item: video, markReviewed: false })
                   }
-                  disabled={saving}
+                  disabled={savingId !== ""}
                   className="rounded-xl border border-yellow-500/40 px-4 py-2 text-sm font-semibold text-yellow-400 disabled:opacity-50"
                 >
                   {saving ? "Saving..." : "Save Feedback"}
@@ -1111,7 +1191,7 @@ const totalCardio = totalNumbers(
                   onClick={() =>
                     saveItemFeedback({ type: "video", item: video, markReviewed: true })
                   }
-                  disabled={saving}
+                  disabled={savingId !== ""}
                   className="rounded-xl bg-yellow-500 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
                 >
                   {saving ? "Saving..." : "Review Video"}
@@ -1203,7 +1283,7 @@ const totalCardio = totalNumbers(
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:justify-end">
                 <button
                   onClick={() => saveItemFeedback({ type: "log", item: log, markReviewed: false })}
-                  disabled={saving}
+                  disabled={savingId !== ""}
                   className="rounded-xl border border-yellow-500/40 px-4 py-2 text-sm font-semibold text-yellow-400 disabled:opacity-50"
                 >
                   {saving ? "Saving..." : "Save Feedback"}
@@ -1211,7 +1291,7 @@ const totalCardio = totalNumbers(
 
                 <button
                   onClick={() => saveItemFeedback({ type: "log", item: log, markReviewed: true })}
-                  disabled={saving}
+                  disabled={savingId !== ""}
                   className="rounded-xl bg-yellow-500 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
                 >
                   {saving ? "Saving..." : "Review Exercise"}
@@ -1252,7 +1332,8 @@ const totalCardio = totalNumbers(
           </button>
         </div>
       </div>
-    </section>
+        </section>
+  </>
   )
 }
 

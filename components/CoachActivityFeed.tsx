@@ -134,8 +134,8 @@ export default function CoachActivityFeed({
   return (
     <section className={shellCard}>
       <div className="absolute inset-0 bg-[url('/images/coach-activity-placeholder.png')] bg-cover bg-center opacity-34 saturate-[0.95] contrast-[1.08]" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_14%_0%,rgba(212,175,55,0.18),transparent_30%),radial-gradient(circle_at_90%_16%,rgba(255,255,255,0.08),transparent_24%),linear-gradient(90deg,rgba(0,0,0,0.86),rgba(0,0,0,0.66)),linear-gradient(180deg,rgba(0,0,0,0.18),rgba(0,0,0,0.94))]" />
-      <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.045),transparent_34%,rgba(212,175,55,0.045)_78%,transparent)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_14%_0%,rgba(201,164,92,0.18),transparent_30%),radial-gradient(circle_at_90%_16%,rgba(255,255,255,0.08),transparent_24%),linear-gradient(90deg,rgba(0,0,0,0.86),rgba(0,0,0,0.66)),linear-gradient(180deg,rgba(0,0,0,0.18),rgba(0,0,0,0.94))]" />
+      <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.045),transparent_34%,rgba(201,164,92,0.045)_78%,transparent)]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-smc-gold/70 to-transparent" />
       <div className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-r from-transparent via-white/12 to-transparent" />
 
@@ -156,7 +156,7 @@ export default function CoachActivityFeed({
             </p>
           </div>
 
-          <span className="shrink-0 rounded-full border border-smc-gold/28 bg-smc-gold/14 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.12em] text-smc-gold shadow-[0_0_18px_rgba(212,175,55,0.14)] backdrop-blur-md">
+          <span className="shrink-0 rounded-full border border-smc-gold/28 bg-smc-gold/14 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.12em] text-smc-gold shadow-[0_0_18px_rgba(201,164,92,0.14)] backdrop-blur-md">
             {filteredItems.length}
           </span>
         </div>
@@ -169,7 +169,7 @@ export default function CoachActivityFeed({
                 onClick={() => setStatusFilter(filter.value)}
                 className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black transition ${
                   statusFilter === filter.value
-                    ? "bg-smc-gold text-black shadow-[0_0_18px_rgba(212,175,55,0.22)]"
+                    ? "bg-smc-gold text-black shadow-[0_0_18px_rgba(201,164,92,0.22)]"
                     : "border border-white/[0.09] bg-black/46 text-white/56 backdrop-blur-md hover:border-smc-gold/25 hover:text-white/85"
                 }`}
               >
@@ -185,7 +185,7 @@ export default function CoachActivityFeed({
                 onClick={() => setTypeFilter(filter.value)}
                 className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black transition ${
                   typeFilter === filter.value
-                    ? "bg-smc-gold text-black shadow-[0_0_18px_rgba(212,175,55,0.22)]"
+                    ? "bg-smc-gold text-black shadow-[0_0_18px_rgba(201,164,92,0.22)]"
                     : "border border-white/[0.09] bg-black/46 text-white/56 backdrop-blur-md hover:border-smc-gold/25 hover:text-white/85"
                 }`}
               >
@@ -213,7 +213,7 @@ export default function CoachActivityFeed({
                   className={activityCard}
                 >
                   <div className="flex items-start gap-2.5">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-smc-gold/28 bg-smc-gold/12 text-[11px] font-black text-smc-gold shadow-[0_0_18px_rgba(212,175,55,0.1)]">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-smc-gold/28 bg-smc-gold/12 text-[11px] font-black text-smc-gold shadow-[0_0_18px_rgba(201,164,92,0.1)]">
                       {getInitials(item.clientName)}
                     </div>
 
@@ -238,7 +238,7 @@ export default function CoachActivityFeed({
                         <span
                           className={`shrink-0 rounded-full px-2 py-0.5 text-[8px] font-black uppercase ${
                             isNew
-                              ? "bg-smc-gold text-black shadow-[0_0_16px_rgba(212,175,55,0.2)]"
+                              ? "bg-smc-gold text-black shadow-[0_0_16px_rgba(201,164,92,0.2)]"
                               : "border border-green-500/20 bg-green-500/10 text-green-400"
                           }`}
                         >

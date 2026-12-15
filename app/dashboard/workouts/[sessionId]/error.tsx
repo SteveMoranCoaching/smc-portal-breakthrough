@@ -10,7 +10,7 @@ export default function Error({
   reset: () => void
 }) {
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.10),transparent_32%),#050505] px-3 py-4 text-white">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.10),transparent_32%),#050505] px-3 py-4 text-white">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
         <ErrorStateCard
           title="This session couldn’t load"

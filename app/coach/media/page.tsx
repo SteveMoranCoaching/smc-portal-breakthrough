@@ -176,7 +176,7 @@ supabase.rpc("smc_media_folder_counts"),
 
       {/* MEDIA MANAGER HEADER */}
       <header className="relative overflow-hidden rounded-[1.5rem] border border-smc-gold/25 bg-black p-5 shadow-[0_20px_50px_rgba(0,0,0,0.7)] sm:p-7">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_10%,rgba(212,175,55,0.18),transparent_40%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_10%,rgba(201,164,92,0.18),transparent_40%)]" />
 
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div>

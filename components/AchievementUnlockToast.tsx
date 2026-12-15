@@ -53,12 +53,12 @@ export default function AchievementUnlockToast({
           : "translate-y-8 opacity-0"
       }`}
     >
-      <div className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-smc-gold/25 bg-[linear-gradient(180deg,rgba(20,20,20,0.96),rgba(5,5,5,0.98))] p-5 text-white shadow-[0_0_60px_rgba(212,175,55,0.14)] backdrop-blur-2xl">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.16),transparent_45%)]" />
+      <div className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-smc-gold/25 bg-[linear-gradient(180deg,rgba(20,20,20,0.96),rgba(5,5,5,0.98))] p-5 text-white shadow-[0_0_60px_rgba(201,164,92,0.14)] backdrop-blur-2xl">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.16),transparent_45%)]" />
 
         <div className="relative">
           <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-smc-gold/30 bg-smc-gold/[0.12] text-smc-gold shadow-[0_0_22px_rgba(212,175,55,0.14)]">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-smc-gold/30 bg-smc-gold/[0.12] text-smc-gold shadow-[0_0_22px_rgba(201,164,92,0.14)]">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -117,7 +117,7 @@ export default function AchievementUnlockToast({
               <div className="mt-4 flex items-center gap-2">
                 <Link
                   href="/dashboard/achievements"
-                  className="rounded-2xl border border-smc-gold/30 bg-smc-gold/[0.10] px-4 py-2 text-xs font-black uppercase tracking-[0.16em] text-smc-gold shadow-[0_0_18px_rgba(212,175,55,0.10)] transition hover:bg-smc-gold/[0.16]"
+                  className="rounded-2xl border border-smc-gold/30 bg-smc-gold/[0.10] px-4 py-2 text-xs font-black uppercase tracking-[0.16em] text-smc-gold shadow-[0_0_18px_rgba(201,164,92,0.10)] transition hover:bg-smc-gold/[0.16]"
                 >
                   View Achievements
                 </Link>

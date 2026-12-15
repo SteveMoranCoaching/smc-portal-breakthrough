@@ -119,7 +119,7 @@ export default async function FeedbackHistoryPage() {
           ← Back to history
         </Link>
 
-        <section className="relative overflow-hidden rounded-[1.8rem] border border-smc-gold/20 bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.18),transparent_36%),linear-gradient(180deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02))] p-5 shadow-[0_22px_60px_rgba(0,0,0,0.75)]">
+        <section className="relative overflow-hidden rounded-[1.8rem] border border-smc-gold/20 bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.18),transparent_36%),linear-gradient(180deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02))] p-5 shadow-[0_22px_60px_rgba(0,0,0,0.75)]">
           <p className="text-[10px] font-black uppercase tracking-[0.28em] text-smc-gold">
             History
           </p>
@@ -157,7 +157,7 @@ export default async function FeedbackHistoryPage() {
       className={`relative overflow-hidden rounded-[1.15rem] border px-3.5 py-3 transition ${
         item.read
           ? "border-white/[0.06] bg-white/[0.025]"
-          : "border-smc-gold/25 bg-smc-gold/[0.07] shadow-[0_0_18px_rgba(212,175,55,0.08)]"
+          : "border-smc-gold/25 bg-smc-gold/[0.07] shadow-[0_0_18px_rgba(201,164,92,0.08)]"
       }`}
     >
       <div className="flex items-start justify-between gap-3">

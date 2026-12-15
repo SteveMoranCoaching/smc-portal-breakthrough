@@ -109,7 +109,7 @@ function ActivityDot({
   if (activity.planned && !activity.workout) colours.push("#ffffff66")
 if (activity.workout) colours.push("#34d399")
   if (activity.checkIn) colours.push("#60a5fa")
-  if (activity.pb) colours.push("#d4af37")
+  if (activity.pb) colours.push("#C9A45C")
 
   if (colours.length === 0) return null
 
@@ -217,7 +217,7 @@ export default async function DashboardCalendarPreview() {
 
   return (
     <section className={previewCard}>
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-[54%] bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.13),transparent_48%)]" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-[54%] bg-[radial-gradient(circle_at_top_right,rgba(201,164,92,0.13),transparent_48%)]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-smc-gold/30 to-transparent" />
 
       <div className="relative z-10">

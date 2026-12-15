@@ -341,7 +341,7 @@ const overallCompletion =
     : 0
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.10),transparent_32%),#050505] px-3 py-6 pb-32 text-white sm:px-4">
+    <main className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.10),transparent_32%),#050505] px-3 py-6 pb-32 text-white sm:px-4">
       <div className="pointer-events-none absolute inset-x-[-80px] top-[-160px] h-[360px] rounded-full bg-smc-gold/10 blur-[100px]" />
 
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-4">
@@ -363,7 +363,7 @@ const overallCompletion =
         </section>
 
         <section className={`${glassCard} p-4 sm:p-5`}>
-  <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.04),transparent_32%,rgba(212,175,55,0.045)_78%,transparent)]" />
+  <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.04),transparent_32%,rgba(201,164,92,0.045)_78%,transparent)]" />
 
   <div className="relative z-10">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -517,7 +517,7 @@ const overallCompletion =
         )}
 
         <section className={`${glassCard} p-4`}>
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.04),transparent_32%,rgba(212,175,55,0.045)_78%,transparent)]" />
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.04),transparent_32%,rgba(201,164,92,0.045)_78%,transparent)]" />
 
           <ExerciseDemoUploadForm action={uploadExerciseDemo} className="relative z-10 space-y-4">
             <div>

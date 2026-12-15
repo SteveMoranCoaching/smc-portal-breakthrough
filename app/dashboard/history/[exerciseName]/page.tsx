@@ -116,7 +116,7 @@ export default async function ExerciseDeepDivePage({ params }: PageProps) {
           ← Back to history
         </Link>
 
-        <div className="relative overflow-hidden rounded-[1.8rem] border border-white/[0.08] bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.22),transparent_36%),linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-5 shadow-[0_22px_60px_rgba(0,0,0,0.75)]">
+        <div className="relative overflow-hidden rounded-[1.8rem] border border-white/[0.08] bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.22),transparent_36%),linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-5 shadow-[0_22px_60px_rgba(0,0,0,0.75)]">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-smc-gold">
@@ -167,7 +167,7 @@ export default async function ExerciseDeepDivePage({ params }: PageProps) {
         </div>
 
         <div className={`${shellCard} p-4`}>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.12),transparent_32%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(201,164,92,0.12),transparent_32%)]" />
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
           <div className="relative z-10">
@@ -211,7 +211,7 @@ export default async function ExerciseDeepDivePage({ params }: PageProps) {
                       >
                         <div className="flex h-32 w-full items-end">
                           <div
-                            className="w-full rounded-t-[0.7rem] bg-gradient-to-t from-smc-gold/70 via-smc-gold to-[#ffe27a] shadow-[0_0_22px_rgba(212,175,55,0.22)] transition-all duration-700"
+                            className="w-full rounded-t-[0.7rem] bg-gradient-to-t from-smc-gold/70 via-smc-gold to-[#ffe27a] shadow-[0_0_22px_rgba(201,164,92,0.22)] transition-all duration-700"
                             style={{ height: `${height}%` }}
                           />
                         </div>
@@ -258,7 +258,7 @@ export default async function ExerciseDeepDivePage({ params }: PageProps) {
         </div>
 
         <div className={`${shellCard} p-4`}>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.10),transparent_34%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(201,164,92,0.10),transparent_34%)]" />
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
           <div className="relative z-10">

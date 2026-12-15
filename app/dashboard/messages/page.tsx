@@ -60,7 +60,7 @@ export default async function ClientMessagesPage() {
     .order("created_at", { ascending: true })
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.08),transparent_30%),#050505] px-3 py-4 pb-28 text-white">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(201,164,92,0.08),transparent_30%),#050505] px-3 py-4 pb-28 text-white">
       <div className="mx-auto flex min-h-[calc(100vh-7rem)] w-full max-w-2xl flex-col gap-3">
         <section className={shellCard}>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-smc-gold/45 to-transparent" />

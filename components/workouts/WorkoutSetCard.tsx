@@ -31,7 +31,7 @@ type WorkoutSetCardProps = {
 }
 
 const inputStyle =
-  "h-10 min-h-10 w-full rounded-xl border border-white/[0.07] bg-black/35 px-2 text-center text-sm font-black text-white outline-none placeholder:text-white/20 transition focus:border-smc-gold/70 focus:bg-black/50 focus:shadow-[0_0_14px_rgba(212,175,55,0.12)]"
+  "h-10 min-h-10 w-full rounded-xl border border-white/[0.07] bg-black/35 px-2 text-center text-sm font-black text-white outline-none placeholder:text-white/20 transition focus:border-smc-gold/70 focus:bg-black/50 focus:shadow-[0_0_14px_rgba(201,164,92,0.12)]"
 
 export default function WorkoutSetCard({
   exercise,
@@ -60,7 +60,7 @@ export default function WorkoutSetCard({
     <div
       className={`rounded-xl border px-2.5 py-2 transition ${
         setComplete
-          ? "border-smc-gold/45 bg-smc-gold/[0.075] shadow-[0_0_14px_rgba(212,175,55,0.08)]"
+          ? "border-smc-gold/45 bg-smc-gold/[0.075] shadow-[0_0_14px_rgba(201,164,92,0.08)]"
           : isConfirmed
             ? "border-smc-gold/30 bg-smc-gold/[0.05]"
             : isPrefilledUnconfirmed

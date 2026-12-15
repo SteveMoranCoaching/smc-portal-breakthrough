@@ -33,7 +33,7 @@ export default function StartWorkoutButton({
   const buttonStyle =
     variant === "secondary"
       ? "border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.04)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.07)]"
-      : "bg-smc-gold text-black shadow-[0_0_24px_rgba(212,175,55,0.22)] hover:brightness-110"
+      : "bg-smc-gold text-black shadow-[0_0_24px_rgba(201,164,92,0.22)] hover:brightness-110"
 
   return (
     <button
