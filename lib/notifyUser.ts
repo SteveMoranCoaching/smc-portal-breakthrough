@@ -1,5 +1,6 @@
-import { createClient } from "@supabase/supabase-js"
+import "server-only"
 
+import { createSupabaseAdminClient } from "@/lib/supabaseAdmin"
 import { sendPushNotification } from "@/lib/sendPushNotification"
 
 type NotifyUserInput = {
@@ -15,10 +16,7 @@ export async function notifyUser({
   body,
   url,
 }: NotifyUserInput) {
-  const adminSupabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
+  const adminSupabase = createSupabaseAdminClient()
 
   const { data: subscriptions, error } = await adminSupabase
     .from("notification_subscriptions")
@@ -42,8 +40,11 @@ export async function notifyUser({
   return {
     requestedUserId: userId,
     subscriptionCount: subscriptions?.length || 0,
-    subscriptions: subscriptions || [],
-    sent: results.filter((result) => result.status === "fulfilled").length,
-    failed: results.filter((result) => result.status === "rejected").length,
+    sent: results.filter(
+      (result) => result.status === "fulfilled"
+    ).length,
+    failed: results.filter(
+      (result) => result.status === "rejected"
+    ).length,
   }
 }
