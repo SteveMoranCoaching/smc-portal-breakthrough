@@ -6,6 +6,7 @@ import CoachMobileNav from "@/components/CoachMobileNav"
 import CoachDesktopNav from "@/components/CoachDesktopNav"
 import type { CoachNavItem } from "@/components/ui/SMCCoachNavItem"
 import { getReviewCounts } from "@/lib/coach/getReviewCounts"
+import PortalChatLayout from "@/components/messaging/PortalChatLayout"
 
 export const dynamic = "force-dynamic"
 
@@ -39,7 +40,7 @@ export default async function CoachLayout({
   const { count: unreadMessages } = await supabase
     .from("messages")
     .select("*", { count: "exact", head: true })
-    .neq("sender_id", user.id)
+    .eq("recipient_id", user.id)
     .eq("read_by_coach", false)
 
   const { count: clientCount } = await supabase
@@ -125,26 +126,23 @@ const reviewQueueCount = reviewCounts.total
   },
 ]
 
-    return (
+      return (
     <main className="relative min-h-screen bg-smc-black text-white">
+      <GlobalMessageNotifications
+        currentUserId={user.id}
+      />
 
-      <GlobalMessageNotifications currentUserId={user.id} />
-
-      <div className="relative mx-auto flex min-h-screen w-full max-w-[1500px]">
-
-        <CoachDesktopNav items={navItems} />
-
-        <section className="flex min-w-0 flex-1 flex-col px-4 py-5 pb-28 sm:px-6 lg:px-7 lg:pb-8">
-
+      <PortalChatLayout
+        variant="coach"
+        desktopNav={
+          <CoachDesktopNav items={navItems} />
+        }
+        mobileNav={
           <CoachMobileNav items={navItems} />
-
-          <div className="w-full">
-            {children}
-          </div>
-
-        </section>
-
-      </div>
+        }
+      >
+        {children}
+      </PortalChatLayout>
     </main>
   )
 }

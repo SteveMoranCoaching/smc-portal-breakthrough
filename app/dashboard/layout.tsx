@@ -1,7 +1,9 @@
+
 import { ReactNode } from "react"
 import BottomNav from "@/components/BottomNav"
 import { createSupabaseServerClient } from "@/lib/supabaseServer"
 import GlobalMessageNotifications from "@/components/GlobalMessageNotifications"
+import PortalChatLayout from "@/components/messaging/PortalChatLayout"
 
 export const dynamic = "force-dynamic"
 
@@ -21,7 +23,10 @@ export default async function DashboardLayout({
   if (user) {
     const { count } = await supabase
       .from("messages")
-      .select("*", { count: "exact", head: true })
+      .select("*", {
+        count: "exact",
+        head: true,
+      })
       .eq("recipient_id", user.id)
       .eq("read_by_client", false)
 
@@ -30,16 +35,21 @@ export default async function DashboardLayout({
 
   return (
     <main className="min-h-screen bg-smc-bg text-smc-text">
-      <div className="mx-auto min-h-screen w-full max-w-md px-4 pb-32 pt-5">
+      <PortalChatLayout
+        variant="athlete"
+        mobileNav={
+          <BottomNav
+            unreadMessages={unreadClientMessages}
+            currentUserId={user?.id}
+          />
+        }
+      >
         {children}
-      </div>
+      </PortalChatLayout>
 
-      <BottomNav
-        unreadMessages={unreadClientMessages}
+      <GlobalMessageNotifications
         currentUserId={user?.id}
       />
-
-      <GlobalMessageNotifications currentUserId={user?.id} />
     </main>
   )
 }
