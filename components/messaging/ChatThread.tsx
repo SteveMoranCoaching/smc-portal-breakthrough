@@ -283,13 +283,26 @@ export default function ChatThread({
       element.getBoundingClientRect()
 
     container.scrollTop +=
-      elementRect.top -
-      containerRect.top -
-      container.clientHeight / 3
+  elementRect.top -
+  containerRect.top -
+  container.clientHeight / 3
 
-    handledTargetRef.current = targetMessageId
+const distanceFromBottom =
+  container.scrollHeight -
+  container.scrollTop -
+  container.clientHeight
 
-    setHighlightedId(targetMessageId)
+const nearBottom =
+  distanceFromBottom <= BOTTOM_THRESHOLD
+
+nearBottomRef.current = nearBottom
+
+setShowJumpButton(!nearBottom)
+setNewMessageCount(0)
+
+handledTargetRef.current = targetMessageId
+
+setHighlightedId(targetMessageId)
   }, [targetMessageId, messages])
 
   useEffect(() => {

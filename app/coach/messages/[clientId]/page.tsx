@@ -1,20 +1,39 @@
 
 import Link from "next/link"
-import { createSupabaseServerClient } from "@/lib/supabaseServer"
+
+import {
+  createSupabaseServerClient,
+} from "@/lib/supabaseServer"
+
 import ConversationView from "@/components/messaging/ConversationView"
+
 import NotificationPermissionButton from "@/components/NotificationPermissionButton"
-import { getMessagePage } from "@/lib/messaging/getMessagePage"
+
+import {
+  getInitialConversation,
+} from "@/lib/messaging/getInitialConversation"
 
 export const dynamic = "force-dynamic"
 
 export default async function CoachClientMessagesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ clientId: string }>
+  searchParams: Promise<{
+    message?: string | string[]
+  }>
 }) {
   const { clientId } = await params
+  const query = await searchParams
 
-  const supabase = await createSupabaseServerClient()
+  const requestedMessageId =
+    typeof query.message === "string"
+      ? query.message
+      : null
+
+  const supabase =
+    await createSupabaseServerClient()
 
   const {
     data: { user },
@@ -66,7 +85,9 @@ export default async function CoachClientMessagesPage({
     await supabase
       .from("clients")
       .select("id, user_id, name, email, coach_id")
-      .or(`id.eq.${clientId},user_id.eq.${clientId}`)
+      .or(
+        `id.eq.${clientId},user_id.eq.${clientId}`
+      )
       .eq("coach_id", user.id)
       .single()
 
@@ -92,18 +113,22 @@ export default async function CoachClientMessagesPage({
   const clientName =
     client.name || client.email || "Client"
 
-  const initialPage = await getMessagePage(
+  const {
+    initialPage,
+    targetMessageId,
+  } = await getInitialConversation(
     supabase,
     {
       clientUserId,
       currentUserId: user.id,
       recipientId: clientUserId,
-    }
+    },
+    requestedMessageId
   )
 
   return (
     <ConversationView
-      key={`${user.id}:${clientUserId}`}
+      key={`${user.id}:${clientUserId}:${targetMessageId || "latest"}`}
       clientUserId={clientUserId}
       currentUserId={user.id}
       recipientId={clientUserId}
@@ -111,6 +136,7 @@ export default async function CoachClientMessagesPage({
       backHref="/coach/messages"
       isCoach={true}
       initialPage={initialPage}
+      targetMessageId={targetMessageId}
       headerActions={
         <NotificationPermissionButton />
       }

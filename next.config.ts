@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
     "192.168.4.115",
     "192.168.4.38",
     "192.168.4.20",
+    "192.168.4.29",
   ],
 
   experimental: {

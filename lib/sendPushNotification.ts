@@ -1,21 +1,36 @@
+
+import "server-only"
+
 import webpush from "web-push"
 
 let vapidConfigured = false
+
+export type PushNotificationPayload = {
+  title: string
+  body: string
+  url?: string
+  type?: "message" | "general"
+  tag?: string
+  messageId?: string
+}
 
 function configureVapid() {
   if (vapidConfigured) return
 
   const publicKey =
-    process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
+    process.env.VAPID_PUBLIC_KEY ||
+    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
 
-  const privateKey = process.env.VAPID_PRIVATE_KEY
+  const privateKey =
+    process.env.VAPID_PRIVATE_KEY
 
   if (!publicKey || !privateKey) {
     throw new Error("Missing VAPID keys")
   }
 
   webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT || "mailto:SteveMoranCoaching@outlook.com",
+    process.env.VAPID_SUBJECT ||
+      "mailto:SteveMoranCoaching@outlook.com",
     publicKey,
     privateKey
   )
@@ -29,11 +44,7 @@ export async function sendPushNotification(
     p256dh: string
     auth: string
   },
-  payload: {
-    title: string
-    body: string
-    url?: string
-  }
+  payload: PushNotificationPayload
 ) {
   configureVapid()
 
@@ -45,6 +56,14 @@ export async function sendPushNotification(
         auth: subscription.auth,
       },
     },
-    JSON.stringify(payload)
+    JSON.stringify(payload),
+    {
+      TTL: 3600,
+      urgency:
+        payload.type === "message"
+          ? "high"
+          : "normal",
+      timeout: 10000,
+    }
   )
 }

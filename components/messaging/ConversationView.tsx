@@ -23,10 +23,6 @@ import type {
   MessagePage,
 } from "@/lib/messaging/types"
 
-import {
-  getMessagePreview,
-} from "@/lib/messaging/messageUtils"
-
 type ConversationViewProps = {
   clientUserId: string
   currentUserId: string
@@ -215,13 +211,8 @@ export default function ConversationView({
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            userId: recipientId,
-            title: "New SMC message",
-            body: getMessagePreview(message),
-            url: isCoach
-              ? "/dashboard/messages"
-              : `/coach/messages/${clientUserId}`,
-          }),
+  messageId: message.id,
+}),
         }
       )
         .then((response) => {

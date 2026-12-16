@@ -1,14 +1,36 @@
 
 import Link from "next/link"
-import { createSupabaseServerClient } from "@/lib/supabaseServer"
+
+import {
+  createSupabaseServerClient,
+} from "@/lib/supabaseServer"
+
 import ConversationView from "@/components/messaging/ConversationView"
+
 import NotificationPermissionButton from "@/components/NotificationPermissionButton"
-import { getMessagePage } from "@/lib/messaging/getMessagePage"
+
+import {
+  getInitialConversation,
+} from "@/lib/messaging/getInitialConversation"
 
 export const dynamic = "force-dynamic"
 
-export default async function ClientMessagesPage() {
-  const supabase = await createSupabaseServerClient()
+export default async function ClientMessagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    message?: string | string[]
+  }>
+}) {
+  const query = await searchParams
+
+  const requestedMessageId =
+    typeof query.message === "string"
+      ? query.message
+      : null
+
+  const supabase =
+    await createSupabaseServerClient()
 
   const {
     data: { user },
@@ -54,18 +76,22 @@ export default async function ClientMessagesPage() {
     )
   }
 
-  const initialPage = await getMessagePage(
+  const {
+    initialPage,
+    targetMessageId,
+  } = await getInitialConversation(
     supabase,
     {
       clientUserId: user.id,
       currentUserId: user.id,
       recipientId: coachId,
-    }
+    },
+    requestedMessageId
   )
 
   return (
     <ConversationView
-      key={`${user.id}:${coachId}`}
+      key={`${user.id}:${coachId}:${targetMessageId || "latest"}`}
       clientUserId={user.id}
       currentUserId={user.id}
       recipientId={coachId}
@@ -74,6 +100,7 @@ export default async function ClientMessagesPage() {
       backHref="/dashboard"
       isCoach={false}
       initialPage={initialPage}
+      targetMessageId={targetMessageId}
       headerActions={
         <NotificationPermissionButton />
       }
