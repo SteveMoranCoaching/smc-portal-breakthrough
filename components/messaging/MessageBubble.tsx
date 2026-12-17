@@ -1,10 +1,15 @@
-
 "use client"
 
-import { memo, useState } from "react"
-import { supabase } from "@/lib/supabase"
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
+
 import { formatMessageTime } from "@/lib/messaging/messageUtils"
 import type { Message } from "@/lib/messaging/types"
+import useMessageAttachment from "@/hooks/useMessageAttachment"
 
 type MessageBubbleProps = {
   message: Message
@@ -21,26 +26,94 @@ function MessageBubble({
 }: MessageBubbleProps) {
   const [videoOpen, setVideoOpen] = useState(false)
   const [imageOpen, setImageOpen] = useState(false)
+  const [mediaError, setMediaError] = useState(false)
 
-  const isOwn = message.sender_id === currentUserId
+  const imageRef = useRef<HTMLDivElement>(null)
+
+  const {
+    url: attachmentUrl,
+    loading,
+    downloading,
+    error,
+    load,
+    download,
+  } = useMessageAttachment(message.id)
+
+  const isOwn =
+    message.sender_id === currentUserId
 
   const isRead = isCoach
     ? message.read_by_client
     : message.read_by_coach
 
-  const attachmentUrl = message.attachment_path
-    ? supabase.storage
-        .from("message-attachments")
-        .getPublicUrl(message.attachment_path).data.publicUrl
-    : null
+  const hasAttachment =
+    !!message.attachment_path
 
-  const downloadUrl = message.attachment_path
-    ? supabase.storage
-        .from("message-attachments")
-        .getPublicUrl(message.attachment_path, {
-          download: message.attachment_name || true,
-        }).data.publicUrl
-    : null
+  const isImage =
+    hasAttachment &&
+    message.attachment_type === "image"
+
+  const isVideo =
+    hasAttachment &&
+    message.attachment_type === "video"
+
+  const isFile =
+    hasAttachment &&
+    message.attachment_type === "file"
+
+  // Load images only when approaching the viewport.
+
+  useEffect(() => {
+    if (!isImage) return
+
+    const element = imageRef.current
+
+    if (!element) return
+
+    if (!("IntersectionObserver" in window)) {
+      void load()
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (
+          entries.some(entry => entry.isIntersecting)
+        ) {
+          observer.disconnect()
+          void load()
+        }
+      },
+      {
+        rootMargin: "250px",
+      }
+    )
+
+    observer.observe(element)
+
+    return () => observer.disconnect()
+  }, [isImage, load])
+
+  async function openImage() {
+    setMediaError(false)
+
+    const url = await load(mediaError)
+
+    if (url) setImageOpen(true)
+  }
+
+  async function openVideo() {
+    setMediaError(false)
+
+    const url = await load(mediaError)
+
+    if (url) setVideoOpen(true)
+  }
+
+  async function retryImage() {
+    setMediaError(false)
+    await load(true)
+  }
 
   return (
     <div
@@ -66,62 +139,136 @@ function MessageBubble({
           }
         `}
       >
-        {attachmentUrl &&
-          message.attachment_type === "image" && (
-            <button
-              type="button"
-              aria-label="View image"
-              onClick={() => setImageOpen(true)}
-              className="
-                mb-1 block w-full overflow-hidden
-                rounded-xl
-              "
-            >
-              <img
-                src={attachmentUrl}
-                alt={message.attachment_name || "Image"}
-                loading="lazy"
-                decoding="async"
-                className="
-                  aspect-[4/3] w-full max-w-[280px]
-                  bg-black/15 object-contain
-                "
-              />
-            </button>
-          )}
-
-        {attachmentUrl &&
-          message.attachment_type === "video" && (
-            <div
-              className="
-                mb-1 w-[250px] max-w-full
-                overflow-hidden rounded-xl
-                bg-black/20
-              "
-            >
-              {videoOpen ? (
-                <video
+        {isImage && (
+          <div
+            ref={imageRef}
+            className="
+              mb-1 w-[280px] max-w-full
+              overflow-hidden rounded-xl
+            "
+          >
+            {attachmentUrl && !mediaError ? (
+              <button
+                type="button"
+                aria-label="View image"
+                onClick={openImage}
+                className="block w-full"
+              >
+                <img
                   src={attachmentUrl}
-                  controls
-                  playsInline
-                  preload="metadata"
+                  alt={
+                    message.attachment_name || "Image"
+                  }
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={() => setMediaError(true)}
                   className="
-                    aspect-video w-full
-                    bg-black object-contain
+                    aspect-[4/3] w-full
+                    bg-black/15 object-contain
                   "
                 />
-              ) : (
-                <button
-                  type="button"
-                  aria-label="Load video"
-                  onClick={() => setVideoOpen(true)}
-                  className="
-                    flex aspect-video w-full
-                    flex-col items-center
-                    justify-center gap-2
-                    bg-[#151515] text-smc-gold
-                  "
-                >
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={retryImage}
+                disabled={loading}
+                className="
+                  flex aspect-[4/3] w-full
+                  flex-col items-center
+                  justify-center gap-2
+                  bg-[#151515] text-smc-gold
+                "
+              >
+                {loading ? (
+                  <span
+                    className="
+                      h-6 w-6 animate-spin rounded-full
+                      border-2 border-white/15
+                      border-t-smc-gold
+                    "
+                  />
+                ) : (
+                  <svg
+                    width="32"
+                    height="32"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  >
+                    <rect
+                      x="3"
+                      y="3"
+                      width="18"
+                      height="18"
+                      rx="3"
+                    />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="m21 15-5-5L5 21" />
+                  </svg>
+                )}
+
+                <span className="text-xs text-white/60">
+                  {loading
+                    ? "Loading image..."
+                    : error || mediaError
+                      ? "Tap to retry"
+                      : "Load image"}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {isVideo && (
+          <div
+            className="
+              mb-1 w-[250px] max-w-full
+              overflow-hidden rounded-xl
+              bg-black/20
+            "
+          >
+            {videoOpen &&
+            attachmentUrl &&
+            !mediaError ? (
+              <video
+                src={attachmentUrl}
+                controls
+                playsInline
+                preload="metadata"
+                onError={() => {
+                  setMediaError(true)
+                  setVideoOpen(false)
+                }}
+                className="
+                  aspect-video w-full
+                  bg-black object-contain
+                "
+              />
+            ) : (
+              <button
+                type="button"
+                aria-label="Load video"
+                onClick={openVideo}
+                disabled={loading}
+                className="
+                  flex aspect-video w-full
+                  flex-col items-center
+                  justify-center gap-2
+                  bg-[#151515] text-smc-gold
+                "
+              >
+                {loading ? (
+                  <span
+                    className="
+                      h-8 w-8 animate-spin rounded-full
+                      border-2 border-white/15
+                      border-t-smc-gold
+                    "
+                  />
+                ) : (
                   <svg
                     width="42"
                     height="42"
@@ -136,33 +283,38 @@ function MessageBubble({
                       fill="currentColor"
                     />
                   </svg>
+                )}
 
-                  <span className="text-xs text-white/60">
-                    Tap to load video
-                  </span>
-                </button>
-              )}
+                <span className="text-xs text-white/60">
+                  {loading
+                    ? "Loading video..."
+                    : error || mediaError
+                      ? "Tap to retry"
+                      : "Tap to load video"}
+                </span>
+              </button>
+            )}
 
-              <div className="truncate px-2.5 py-2 text-xs">
-                {message.attachment_name || "Video"}
-              </div>
+            <div className="truncate px-2.5 py-2 text-xs">
+              {message.attachment_name || "Video"}
             </div>
-          )}
+          </div>
+        )}
 
-        {attachmentUrl &&
-          message.attachment_type === "file" && (
-            <a
-              href={attachmentUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="
-                mb-1 block break-all rounded-lg
-                bg-black/10 p-2 text-sm underline
-              "
-            >
-              {message.attachment_name || "View file"}
-            </a>
-          )}
+        {isFile && (
+          <button
+            type="button"
+            onClick={download}
+            disabled={downloading}
+            className="
+              mb-1 block w-full break-all
+              rounded-lg bg-black/10
+              p-2 text-left text-sm underline
+            "
+          >
+            {message.attachment_name || "Download file"}
+          </button>
+        )}
 
         {message.body && (
           <p className="whitespace-pre-wrap break-words">
@@ -170,16 +322,46 @@ function MessageBubble({
           </p>
         )}
 
-        {downloadUrl && (
-          <a
-            href={downloadUrl}
+        {hasAttachment && (
+          <button
+            type="button"
+            onClick={download}
+            disabled={downloading}
             className="
-              mt-1 inline-block text-[11px]
-              font-medium opacity-60 underline
+              mt-1 inline-flex items-center gap-1
+              text-[11px] font-medium opacity-60
+              hover:opacity-100
+              disabled:opacity-40
             "
           >
-            Download
-          </a>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 3v12" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M5 16v5h14v-5" />
+            </svg>
+
+            {downloading
+              ? "Preparing..."
+              : "Download"}
+          </button>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="mt-1 text-[11px] opacity-75"
+          >
+            {error}
+          </p>
         )}
 
         <div
@@ -216,8 +398,8 @@ function MessageBubble({
           aria-label="Image viewer"
           className="
             fixed inset-0 z-[150] flex
-            items-center justify-center bg-black/95
-            p-3
+            items-center justify-center
+            bg-black/95 p-3
           "
         >
           <button
@@ -235,14 +417,30 @@ function MessageBubble({
             ×
           </button>
 
-          <img
-            src={attachmentUrl}
-            alt={message.attachment_name || "Image"}
-            className="
-              max-h-[85dvh] max-w-full
-              object-contain
-            "
-          />
+          {mediaError ? (
+            <button
+              type="button"
+              onClick={retryImage}
+              className="text-sm text-smc-gold"
+            >
+              {loading
+                ? "Loading image..."
+                : "Unable to load image. Tap to retry."}
+            </button>
+          ) : (
+            <img
+              src={attachmentUrl}
+              alt={
+                message.attachment_name || "Image"
+              }
+              referrerPolicy="no-referrer"
+              onError={() => setMediaError(true)}
+              className="
+                max-h-[85dvh] max-w-full
+                object-contain
+              "
+            />
+          )}
         </div>
       )}
     </div>

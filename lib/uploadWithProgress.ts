@@ -54,9 +54,9 @@ export async function uploadWithProgress({
 
   try {
     const { error } = await supabase.storage.from(bucket).upload(path, file, {
-      upsert: true,
-      cacheControl: "3600",
-    })
+  upsert: bucket !== "message-attachments",
+  cacheControl: "3600",
+})
 
     if (error) throw error
 
