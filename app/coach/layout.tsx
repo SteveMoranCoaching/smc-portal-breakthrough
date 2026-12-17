@@ -119,10 +119,15 @@ const reviewQueueCount = reviewCounts.total
     href: "/coach/exercise-demos",
     icon: "play",
   },
-  {
+    {
     label: "Media Manager",
     href: "/coach/media",
     icon: "media",
+  },
+  {
+    label: "Settings",
+    href: "/coach/settings",
+    icon: "settings",
   },
 ]
 

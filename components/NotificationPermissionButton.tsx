@@ -120,38 +120,75 @@ export default function NotificationPermissionButton() {
     }
   }
 
+
   async function disableNotifications() {
     setLoading(true)
     setMessage("")
 
     try {
-      const registration = await navigator.serviceWorker.getRegistration("/sw.js")
-      const subscription = await registration?.pushManager.getSubscription()
+      const registration =
+        await navigator.serviceWorker
+          .getRegistration("/sw.js")
 
-      if (subscription) {
-        await subscription.unsubscribe()
+      const subscription =
+        await registration?.pushManager
+          .getSubscription()
+
+      if (!subscription) {
+        setSubscribed(false)
+        return
       }
 
-      const response = await fetch("/api/notifications/unsubscribe", {
-        method: "POST",
-      })
+      const response = await fetch(
+        "/api/notifications/unsubscribe",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            endpoint: subscription.endpoint,
+          }),
+        }
+      )
 
       if (!response.ok) {
-        const data = await response.json()
+        throw new Error(
+          "Notifications could not be disabled."
+        )
+      }
+
+      const unsubscribed =
+        await subscription.unsubscribe()
+
+      const remainingSubscription =
+        await registration?.pushManager
+          .getSubscription()
+
+      setSubscribed(
+        Boolean(remainingSubscription)
+      )
+
+      if (
+        !unsubscribed &&
+        remainingSubscription
+      ) {
         setMessage(
-          data?.detail || data?.error || "Notifications could not be disabled."
+          "Alerts have been disabled on the server, but this device could not fully unsubscribe. Please try again."
         )
         return
       }
 
-      setSubscribed(false)
       setMessage("")
     } catch {
-      setMessage("Notifications could not be disabled.")
+      setMessage(
+        "Notifications could not be disabled."
+      )
     } finally {
       setLoading(false)
     }
   }
+
 
   if (permission === "unsupported") {
     return (

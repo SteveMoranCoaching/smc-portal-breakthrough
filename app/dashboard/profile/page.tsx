@@ -1,25 +1,40 @@
+
+import NotificationSettings from
+  "@/components/NotificationSettings"
+
 export default function ProfilePage() {
   return (
-    <div className="flex flex-col gap-4">
-      <section className="rounded-3xl border border-zinc-800 bg-zinc-950 p-5 shadow-xl">
-        <p className="text-xs uppercase tracking-[0.25em] text-yellow-400">
+    <div className="space-y-6">
+
+      <header className="
+        rounded-2xl border border-smc-border
+        bg-smc-panel p-5
+      ">
+        <p className="
+          text-[10px] font-semibold uppercase
+          tracking-[0.2em] text-smc-gold
+        ">
           Account
         </p>
 
-        <h1 className="mt-4 text-2xl font-bold">Profile</h1>
+        <h1 className="
+          mt-2 text-2xl font-semibold
+          tracking-tight text-white
+        ">
+          Profile & Settings
+        </h1>
 
-        <p className="mt-2 text-sm leading-6 text-zinc-400">
-          Your account, preferences and athlete details will live here.
+        <p className="
+          mt-2 text-sm leading-6
+          text-smc-muted
+        ">
+          Manage your notification preferences
+          and personalise your SMC experience.
         </p>
-      </section>
+      </header>
 
-      <section className="rounded-3xl border border-zinc-800 bg-zinc-950 p-5">
-        <h2 className="font-semibold">Coming soon</h2>
+      <NotificationSettings />
 
-        <p className="mt-2 text-sm leading-6 text-zinc-400">
-          Profile settings, account info and app preferences will be added here.
-        </p>
-      </section>
     </div>
   )
 }

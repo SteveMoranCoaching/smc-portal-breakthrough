@@ -12,6 +12,8 @@ export const dynamic = "force-dynamic"
 async function createTeamFeedPost(formData: FormData) {
   "use server"
 
+  await requireCoach()
+
   const title = String(formData.get("title") || "").trim()
   const body = String(formData.get("body") || "").trim()
   const type = String(formData.get("type") || "Announcement")
@@ -33,27 +35,45 @@ if (error) {
   redirect("/coach/smc-home?posted=error")
 }
 
-if (notifyMembers) {
-  const { data: activeClients } = await supabase
-    .from("clients")
-    .select("user_id")
-    .eq("status", "Active")
 
-  await Promise.all(
-    (activeClients || []).map((client) =>
-      notifyUser({
-        userId: client.user_id,
-        title: "New SMC Community Post",
-        body: title,
-        url: "/dashboard",
-      }).catch((error) => {
-        console.error(
-          `Failed to notify ${client.user_id}:`,
-          error
-        )
-      })
+if (notifyMembers) {
+  const { data: activeClients, error: clientsError } =
+    await supabase
+      .from("clients")
+      .select("user_id")
+      .eq("status", "Active")
+      .not("user_id", "is", null)
+
+  if (clientsError) {
+    console.error(
+      "Unable to load community recipients:",
+      clientsError.code
     )
-  )
+  } else {
+    const recipientIds = [
+      ...new Set<string>(
+        (activeClients || [])
+          .map((client) => client.user_id)
+          .filter(
+            (id): id is string =>
+              typeof id === "string" &&
+              id.length > 0
+          )
+      ),
+    ]
+
+    await Promise.allSettled(
+      recipientIds.map((userId) =>
+        notifyUser({
+          userId,
+          title: "New SMC Community Post",
+          body: title,
+          url: "/dashboard/smc-home",
+          type: "community",
+        })
+      )
+    )
+  }
 }
 
 revalidatePath("/dashboard")
@@ -99,7 +119,7 @@ export default async function CoachSmcHomePage({
 {posted && (
   <div className="rounded-xl border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-300">
     {notified
-      ? "Community post published and members will be notified."
+      ? "Community post published. Notifications requested for eligible members."
       : "Community post published."}
   </div>
 )}

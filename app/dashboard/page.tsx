@@ -7,7 +7,7 @@ import MomentumCard from "@/components/MomentumCard"
 import WeeklySummaryCard from "@/components/WeeklySummaryCard"
 import ClosestAchievementsCard from "@/components/ClosestAchievementsCard"
 import { calculateAchievementProgress } from "@/lib/achievementProgress"
-import NotificationPermissionButton from "@/components/NotificationPermissionButton"
+import SMCNavIcon from "@/components/ui/SMCNavIcon"
 import DashboardCalendarPreview from "@/components/DashboardCalendarPreview"
 
 export const dynamic = "force-dynamic"
@@ -872,6 +872,15 @@ const closestAchievements = achievementProgress
               <Icon type="trophy" className="h-5 w-5" />
             </Link>
 
+            <Link
+              href="/dashboard/profile"
+              aria-label="Open profile and settings"
+              className="flex h-10 w-10 items-center justify-center rounded-smc-md border border-smc-border bg-smc-card text-smc-gold transition hover:border-smc-gold/30"
+            >
+              <SMCNavIcon name="settings" size={20} />
+            </Link>
+
+
           </div>
         </div>
 
@@ -896,10 +905,6 @@ const closestAchievements = achievementProgress
                     ? progressMessage
                     : "Here’s what needs doing next."}
           </p>
-
-          <div className="mt-4">
-            <NotificationPermissionButton />
-          </div>
 
           <form
             action="/auth/sign-out"
