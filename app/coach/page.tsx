@@ -215,12 +215,13 @@ export default async function CoachDashboard({
   const { count: unreadMessages } = await supabase
     .from("messages")
     .select("*", { count: "exact", head: true })
-    .neq("sender_id", user.id)
-    .eq("read_by_coach", false)
+    .eq("recipient_id", user.id)
+.eq("read_by_coach", false)
 
   const { data: clients, error } = await supabase
   .from("clients")
   .select("id, user_id, name, email, goal, status")
+  .eq("coach_id", user.id)
   .eq("status", "Active")
   .order("name", { ascending: true })
 
@@ -293,37 +294,55 @@ if (clientUserIds.length > 0) {
   }
 }
 
-  const { data: pendingPBs } = await supabase
-    .from("exercise_pbs")
-    .select(
-      "id, user_id, exercise_name, pb_type, weight, reps, estimated_1rm, previous_best, created_at, team_feed_status"
-    )
-    .eq("team_feed_status", "pending")
-    .neq("pb_type", "estimated_1rm")
-    .order("created_at", { ascending: false })
-    .limit(10)
+  const { data: pendingPBs } =
+  clientUserIds.length > 0
+    ? await supabase
+        .from("exercise_pbs")
+        .select(
+          "id, user_id, exercise_name, pb_type, weight, reps, estimated_1rm, previous_best, created_at, team_feed_status"
+        )
+        .in("user_id", clientUserIds)
+        .eq("team_feed_status", "pending")
+        .neq("pb_type", "estimated_1rm")
+        .order("created_at", { ascending: false })
+        .limit(10)
+    : { data: [] }
 
-  const { data: videos } = await supabase
-    .from("exercise_videos")
-    .select("id, user_id, exercise_name, created_at, reviewed")
-    .order("created_at", { ascending: false })
-    .limit(50)
+const { data: videos } =
+  clientUserIds.length > 0
+    ? await supabase
+        .from("exercise_videos")
+        .select(
+          "id, user_id, exercise_name, created_at, reviewed"
+        )
+        .in("user_id", clientUserIds)
+        .order("created_at", { ascending: false })
+        .limit(50)
+    : { data: [] }
 
-  const { data: workoutLogs } = await supabase
-    .from("workout_logs")
-    .select(
-      "id, user_id, exercise_name, sets_completed, notes, created_at, reviewed"
-    )
-    .order("created_at", { ascending: false })
-    .limit(50)
+const { data: workoutLogs } =
+  clientUserIds.length > 0
+    ? await supabase
+        .from("workout_logs")
+        .select(
+          "id, user_id, exercise_name, sets_completed, notes, created_at, reviewed"
+        )
+        .in("user_id", clientUserIds)
+        .order("created_at", { ascending: false })
+        .limit(50)
+    : { data: [] }
 
-  const { data: recentCheckIns } = await supabase
-    .from("check_ins")
-    .select(
-      "id, user_id, created_at, bodyweight, training_rating, recovery_rating, nutrition_rating, cardio_steps, notes, reviewed"
-    )
-    .order("created_at", { ascending: false })
-    .limit(50)
+const { data: recentCheckIns } =
+  clientUserIds.length > 0
+    ? await supabase
+        .from("check_ins")
+        .select(
+          "id, user_id, created_at, bodyweight, training_rating, recovery_rating, nutrition_rating, cardio_steps, notes, reviewed"
+        )
+        .in("user_id", clientUserIds)
+        .order("created_at", { ascending: false })
+        .limit(50)
+    : { data: [] }
 
   const clientMap: Record<string, string> = {}
   const clientIdMap: Record<string, string> = {}
