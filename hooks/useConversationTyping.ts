@@ -132,11 +132,12 @@ export function useConversationTyping({
       `smc-typing-${clientUserId}-${participantKey}`,
       {
         config: {
-          broadcast: {
-            self: false,
-            ack: false,
-          },
-        },
+  private: true,
+  broadcast: {
+    self: false,
+    ack: false,
+  },
+},
       }
     )
 

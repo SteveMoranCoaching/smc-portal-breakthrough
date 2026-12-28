@@ -9,8 +9,7 @@ import {
   useState,
 } from "react"
 
-import { supabase } from "@/lib/supabase"
-import { uploadWithProgress } from "@/lib/uploadWithProgress"
+import MultiFileUploader from "@/components/MultiFileUploader"
 
 import type {
   MessageAttachment,
@@ -19,18 +18,12 @@ import type {
 type ChatComposerProps = {
   currentUserId: string
   clientUserId: string
-  onSend: (
+    onSend: (
     body: string,
-    attachment: MessageAttachment | null
+    attachments: MessageAttachment[]
   ) => Promise<void>
   onTyping?: () => void
   onStopTyping?: () => void
-}
-
-const FILE_LIMITS = {
-  image: 20,
-  video: 500,
-  file: 50,
 }
 
 export default function ChatComposer({
@@ -46,25 +39,25 @@ export default function ChatComposer({
   const [body, setBody] = useState("")
   const [draftReady, setDraftReady] = useState(false)
 
-  const [attachment, setAttachment] =
-    useState<MessageAttachment | null>(null)
+    const [attachments, setAttachments] =
+    useState<MessageAttachment[]>([])
+
+  const [attachmentsOpen, setAttachmentsOpen] =
+    useState(false)
+
+  const [uploadResetKey, setUploadResetKey] =
+    useState(0)
 
   const [uploading, setUploading] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState(0)
-  const [uploadName, setUploadName] = useState("")
+  const [hasFailures, setHasFailures] = useState(false)
   const [sending, setSending] = useState(false)
-
   const [error, setError] = useState("")
-  const [popup, setPopup] = useState<{
-    title: string
-    message: string
-  } | null>(null)
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const sendLockRef = useRef(false)
   const uploadLockRef = useRef(false)
+  const failureLockRef = useRef(false)
   const lastTypingRef = useRef(0)
 
   const typingTimerRef =
@@ -171,122 +164,56 @@ export default function ChatComposer({
     }, 3000)
   }
 
-  function clearAttachment() {
-    setAttachment(null)
-    setUploadName("")
-    setUploadProgress(0)
+    function clearAttachments() {
+    setAttachments([])
+    setAttachmentsOpen(false)
+    setUploadResetKey((current) => current + 1)
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ""
-    }
+    uploadLockRef.current = false
+    failureLockRef.current = false
+
+    setUploading(false)
+    setHasFailures(false)
   }
 
-  async function handleFileChange(
-    event: ChangeEvent<HTMLInputElement>
+  function handleAttachmentUploaded(
+    attachment: MessageAttachment
   ) {
-    const file = event.target.files?.[0]
-
-    event.target.value = ""
-
-    if (
-      !file ||
-      uploadLockRef.current ||
-      sendLockRef.current
-    ) {
-      return
-    }
-
-    const type: MessageAttachment["type"] =
-      file.type.startsWith("image/")
-        ? "image"
-        : file.type.startsWith("video/")
-          ? "video"
-          : "file"
-
-    const limit = FILE_LIMITS[type]
-
-    if (file.size > limit * 1024 * 1024) {
-      setPopup({
-        title:
-          type === "video"
-            ? "Video too large"
-            : type === "image"
-              ? "Image too large"
-              : "File too large",
-        message:
-          `Your selected ${type} exceeds the ` +
-          `${limit}MB upload limit. ` +
-          "Please select a smaller file.",
-      })
-
-      return
-    }
-
-    uploadLockRef.current = true
-
-    setAttachment(null)
-    setUploading(true)
-    setUploadName(file.name)
-    setUploadProgress(0)
-    setError("")
-
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-
-      if (!session?.access_token) {
-        throw new Error(
-          "Your session has expired. Please sign in again."
+    setAttachments((current) => {
+      if (
+        current.some(
+          (entry) => entry.path === attachment.path
         )
+      ) {
+        return current
       }
 
-      const safeName = file.name.replace(
-        /[^a-zA-Z0-9._-]/g,
-        "-"
-      )
-
-      const path =
-        `${clientUserId}/${currentUserId}/` +
-        `${crypto.randomUUID()}-${safeName}`
-
-      await uploadWithProgress({
-        bucket: "message-attachments",
-        file,
-        path,
-        accessToken: session.access_token,
-        onProgress: (progress) => {
-          setUploadProgress(
-            Math.round(progress.percentage)
-          )
-        },
-      })
-
-      setAttachment({
-        path,
-        name: file.name,
-        type,
-        size: file.size,
-      })
-
-      setUploadProgress(100)
-    } catch (uploadError) {
-      setPopup({
-        title: "Upload unsuccessful",
-        message:
-          uploadError instanceof Error
-            ? uploadError.message
-            : "Please try uploading your file again.",
-      })
-
-      clearAttachment()
-    } finally {
-      uploadLockRef.current = false
-      setUploading(false)
-    }
+      return [...current, attachment]
+    })
   }
 
-  async function handleSubmit(
+  function handleAttachmentRemoved(
+    attachment: MessageAttachment
+  ) {
+    setAttachments((current) =>
+      current.filter(
+        (entry) => entry.path !== attachment.path
+      )
+    )
+  }
+
+  function handleUploadStatus(
+    isUploading: boolean,
+    hasFailedUploads: boolean
+  ) {
+    uploadLockRef.current = isUploading
+    failureLockRef.current = hasFailedUploads
+
+    setUploading(isUploading)
+    setHasFailures(hasFailedUploads)
+  }
+
+    async function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault()
@@ -296,7 +223,8 @@ export default function ChatComposer({
     if (
       sendLockRef.current ||
       uploadLockRef.current ||
-      (!trimmedBody && !attachment)
+      failureLockRef.current ||
+      (!trimmedBody && attachments.length === 0)
     ) {
       return
     }
@@ -308,10 +236,10 @@ export default function ChatComposer({
     stopTyping()
 
     try {
-      await onSend(trimmedBody, attachment)
+      await onSend(trimmedBody, attachments)
 
       setBody("")
-      clearAttachment()
+      clearAttachments()
 
       try {
         localStorage.removeItem(draftKey)
@@ -322,7 +250,9 @@ export default function ChatComposer({
       if (textareaRef.current) {
         textareaRef.current.style.height = "auto"
       }
-    } catch {
+        } catch (sendError) {
+      console.error("SMC message send failed:", sendError)
+
       setError(
         "Message could not be sent. Please try again."
       )
@@ -335,266 +265,199 @@ export default function ChatComposer({
   const canSend =
     !sending &&
     !uploading &&
-    (!!body.trim() || !!attachment)
+    !hasFailures &&
+    (!!body.trim() || attachments.length > 0)
 
-  return (
-    <>
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-2 px-3 py-2"
+    return (
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-2 px-3 py-2"
+    >
+      <div
+        className={
+          attachmentsOpen ? "block" : "hidden"
+        }
       >
-        {(uploading || attachment) && (
-          <div
-            className="
-              rounded-xl border border-white/[0.08]
-              bg-[#171717] p-3
-            "
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className="
-                  flex h-10 w-10 shrink-0
-                  items-center justify-center
-                  rounded-lg bg-smc-gold/10
-                  text-smc-gold
-                "
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                >
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
-                  <path d="M14 2v6h6" />
-                </svg>
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                  {uploadName}
-                </p>
-
-                <p className="mt-0.5 text-xs text-white/40">
-                  {uploading
-                    ? `Uploading · ${uploadProgress}%`
-                    : "Ready to send"}
-                </p>
-              </div>
-
-              {!uploading && (
-                <button
-                  type="button"
-                  aria-label="Remove attachment"
-                  disabled={sending}
-                  onClick={clearAttachment}
-                  className="
-                    flex h-10 w-10 items-center
-                    justify-center text-xl text-white/50
-                  "
-                >
-                  ×
-                </button>
-              )}
-            </div>
-
-            {uploading && (
-              <div
-                className="
-                  mt-3 h-1.5 overflow-hidden
-                  rounded-full bg-white/10
-                "
-              >
-                <div
-                  className="
-                    h-full rounded-full
-                    bg-smc-gold transition-all
-                  "
-                  style={{
-                    width: `${uploadProgress}%`,
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-        {error && (
-          <p
-            role="alert"
-            className="px-1 text-xs text-red-300"
-          >
-            {error}
-          </p>
-        )}
-
-        <div className="flex items-end gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
+        <div className="max-h-[35dvh] overflow-y-auto">
+          <MultiFileUploader
+            key={`${draftKey}:${uploadResetKey}`}
+            bucket="message-attachments"
+            pathPrefix={`${clientUserId}/${currentUserId}`}
             accept="image/*,video/*"
-            onChange={handleFileChange}
-            disabled={uploading || sending}
-            className="hidden"
+            label="Message attachments"
+            maxFiles={10}
+            maxImageMb={20}
+            maxVideoMb={500}
+            maxFileMb={50}
+            disabled={sending}
+            onUploaded={handleAttachmentUploaded}
+            onRemove={handleAttachmentRemoved}
+            onStatusChange={handleUploadStatus}
           />
+        </div>
+      </div>
 
-          <button
-            type="button"
-            aria-label="Add attachment"
-            disabled={uploading || sending}
-            onClick={() => fileInputRef.current?.click()}
-            className="
-              flex h-11 w-9 shrink-0 items-center
-              justify-center text-smc-gold
-              disabled:opacity-35
-            "
+      {!attachmentsOpen && uploading && (
+        <p className="px-1 text-xs text-smc-gold">
+          Uploading attachments...
+        </p>
+      )}
+
+      {!attachmentsOpen && hasFailures && (
+        <button
+          type="button"
+          onClick={() => setAttachmentsOpen(true)}
+          className="px-1 text-xs text-red-300"
+        >
+          Upload failed. Tap to retry or remove.
+        </button>
+      )}
+
+      {!attachmentsOpen && attachments.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setAttachmentsOpen(true)}
+          className="px-1 text-xs font-medium text-smc-gold"
+        >
+          {attachments.length}{" "}
+          {attachments.length === 1
+            ? "attachment"
+            : "attachments"}{" "}
+          ready
+        </button>
+      )}
+
+      {error && (
+        <p
+          role="alert"
+          className="px-1 text-xs text-red-300"
+        >
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-end gap-2">
+        <button
+          type="button"
+          aria-label={
+            attachmentsOpen
+              ? "Hide attachments"
+              : "Add attachments"
+          }
+          aria-expanded={attachmentsOpen}
+          disabled={sending}
+          onClick={() =>
+            setAttachmentsOpen((current) => !current)
+          }
+          className="
+            relative flex h-11 w-9 shrink-0
+            items-center justify-center
+            text-smc-gold disabled:opacity-35
+          "
+        >
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            className={
+              attachmentsOpen
+                ? "rotate-45 transition-transform"
+                : "transition-transform"
+            }
           >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+
+          {attachments.length > 0 && (
+            <span
+              className="
+                absolute -right-0.5 top-0
+                flex h-4 min-w-4 items-center
+                justify-center rounded-full
+                bg-smc-gold px-1 text-[9px]
+                font-black text-black
+              "
+            >
+              {attachments.length}
+            </span>
+          )}
+        </button>
+
+        <div
+          className="
+            min-w-0 flex-1 rounded-[1.4rem]
+            border border-white/[0.07]
+            bg-[#1a1a1a] px-3.5 py-2.5
+            focus-within:border-smc-gold/30
+          "
+        >
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={body}
+            onChange={handleBodyChange}
+            onBlur={stopTyping}
+            placeholder="Message..."
+            aria-label="Message"
+            readOnly={sending}
+            className="
+              block max-h-[112px] min-h-[24px]
+              w-full resize-none bg-transparent
+              text-[16px] leading-6 text-white
+              outline-none placeholder:text-white/35
+            "
+          />
+        </div>
+
+        <button
+          type="submit"
+          aria-label="Send message"
+          disabled={!canSend}
+          onPointerDown={(event) => {
+            if (
+              document.activeElement ===
+              textareaRef.current
+            ) {
+              event.preventDefault()
+            }
+          }}
+          className="
+            flex h-11 w-11 shrink-0 items-center
+            justify-center rounded-full
+            bg-smc-gold text-black
+            transition active:scale-95
+            disabled:opacity-30
+          "
+        >
+          {sending ? (
+            <span
+              className="
+                h-5 w-5 animate-spin rounded-full
+                border-2 border-black/20
+                border-t-black
+              "
+            />
+          ) : (
             <svg
-              width="26"
-              height="26"
+              width="22"
+              height="22"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
               strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <path d="M12 5v14M5 12h14" />
+              <path d="m22 2-7 20-4-9-9-4 20-7Z" />
+              <path d="M22 2 11 13" />
             </svg>
-          </button>
-
-          <div
-            className="
-              min-w-0 flex-1 rounded-[1.4rem]
-              border border-white/[0.07]
-              bg-[#1a1a1a] px-3.5 py-2.5
-              focus-within:border-smc-gold/30
-            "
-          >
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={body}
-              onChange={handleBodyChange}
-              onBlur={stopTyping}
-              placeholder="Message..."
-              aria-label="Message"
-              readOnly={sending}
-              className="
-                block max-h-[112px] min-h-[24px]
-                w-full resize-none bg-transparent
-                text-[16px] leading-6 text-white
-                outline-none placeholder:text-white/35
-              "
-            />
-          </div>
-
-          <button
-            type="submit"
-            aria-label="Send message"
-            disabled={!canSend}
-            onPointerDown={(event) => {
-              if (
-                document.activeElement ===
-                textareaRef.current
-              ) {
-                event.preventDefault()
-              }
-            }}
-            className="
-              flex h-11 w-11 shrink-0 items-center
-              justify-center rounded-full
-              bg-smc-gold text-black
-              transition active:scale-95
-              disabled:opacity-30
-            "
-          >
-            {sending ? (
-              <span
-                className="
-                  h-5 w-5 animate-spin rounded-full
-                  border-2 border-black/20
-                  border-t-black
-                "
-              />
-            ) : (
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="m22 2-7 20-4-9-9-4 20-7Z" />
-                <path d="M22 2 11 13" />
-              </svg>
-            )}
-          </button>
-        </div>
-      </form>
-
-      {popup && (
-        <div
-          className="
-            fixed inset-0 z-[200] flex
-            items-center justify-center
-            bg-black/75 p-6 backdrop-blur-sm
-          "
-        >
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="chat-popup-title"
-            aria-describedby="chat-popup-description"
-            className="
-              w-full max-w-[340px] rounded-2xl
-              border border-white/10 bg-[#111111]
-              p-5 text-center shadow-2xl
-            "
-          >
-            <div
-              className="
-                mx-auto mb-4 flex h-12 w-12
-                items-center justify-center rounded-full
-                bg-smc-gold/10 text-2xl text-smc-gold
-              "
-            >
-              !
-            </div>
-
-            <h2
-              id="chat-popup-title"
-              className="text-lg font-bold"
-            >
-              {popup.title}
-            </h2>
-
-            <p
-              id="chat-popup-description"
-              className="mt-2 text-sm leading-6 text-white/60"
-            >
-              {popup.message}
-            </p>
-
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setPopup(null)}
-              className="
-                mt-5 min-h-11 w-full rounded-xl
-                bg-smc-gold font-bold text-black
-              "
-            >
-              OK
-            </button>
-          </div>
-        </div>
-      )}
-    </>
+          )}
+        </button>
+      </div>
+    </form>
   )
 }

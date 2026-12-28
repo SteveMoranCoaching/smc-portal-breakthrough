@@ -2,13 +2,12 @@
 
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
-
 import SMCLogo from "@/components/brand/SMCLogo"
 import SMCNavIcon from "@/components/ui/SMCNavIcon"
-
 import SMCCoachNavItem, {
   type CoachNavItem,
 } from "@/components/ui/SMCCoachNavItem"
+import NotificationBell from "@/components/notifications/NotificationBell"
 
 export default function CoachMobileNav({
   items,
@@ -61,20 +60,24 @@ export default function CoachMobileNav({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Open navigation menu"
-          aria-expanded={open}
-          aria-controls="coach-mobile-menu"
-          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-smc-md border border-smc-border bg-smc-card text-smc-gold transition-colors hover:bg-smc-gold/10"
-        >
-          <SMCNavIcon name="menu" size={22} />
+                <div className="ml-2 flex shrink-0 items-center gap-2">
+          <NotificationBell />
 
-          {hasNotifications && (
-            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-smc-gold" />
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={open}
+            aria-controls="coach-mobile-menu"
+            className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-smc-md border border-smc-border bg-smc-card text-smc-gold transition-colors hover:bg-smc-gold/10"
+          >
+            <SMCNavIcon name="menu" size={22} />
+
+            {hasNotifications && (
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-smc-gold" />
+            )}
+          </button>
+        </div>
       </header>
 
       {open && (

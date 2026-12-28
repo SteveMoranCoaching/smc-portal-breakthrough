@@ -88,7 +88,8 @@ export async function POST(request: Request) {
           recipient_id,
           client_user_id,
           body,
-          attachment_type
+          attachment_type,
+attachments
         `)
         .eq("id", messageId)
         .eq("sender_id", user.id)

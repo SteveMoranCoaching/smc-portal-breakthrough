@@ -30,7 +30,15 @@ export default function VideoUploadButton({
       data: { user },
     } = await supabase.auth.getUser()
 
-    const filePath = `${user?.id || "test-user"}/${Date.now()}-${file.name}`
+    if (!user) {
+  setMessage("Your session has expired. Please sign in again.")
+  setUploading(false)
+  return
+}
+
+const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-")
+
+const filePath = `${user.id}/${crypto.randomUUID()}-${safeName}`
 
     const { error: uploadError } = await supabase.storage
       .from("exercise-videos")
@@ -43,7 +51,7 @@ export default function VideoUploadButton({
     }
 
     const { error: dbError } = await supabase.from("exercise_videos").insert({
-      user_id: user?.id || null,
+      user_id: user.id,
       programme_id: programmeId,
       session_id: sessionId,
       exercise_name: exerciseName,

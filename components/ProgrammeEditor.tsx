@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
+import { validateUniqueExercises } from "../lib/programmes/validation"
 
 type CircuitExercise = {
   name: string
@@ -807,6 +808,25 @@ function removeCircuitExercise(
   async function duplicateProgramme() {
     if (!programme || duplicating || saving) return
 
+        const validationError = validateUniqueExercises(
+      weeks.flatMap((week) =>
+        (sessionsByWeek[week] ?? []).map((session) => ({
+          week,
+          day: session.day,
+          title: session.title,
+          exercises: session.exercises,
+        }))
+      )
+    )
+
+    if (validationError) {
+      showToast({
+        type: "error",
+        text: validationError,
+      })
+      return
+    }
+
     const confirmed = window.confirm(
       "Duplicate this full programme block? This copies every week and session."
     )
@@ -887,6 +907,25 @@ function removeCircuitExercise(
       showToast({
         type: "error",
         text: "Add a programme title before saving.",
+      })
+      return
+    }
+
+        const validationError = validateUniqueExercises(
+      weeks.flatMap((week) =>
+        (sessionsByWeek[week] ?? []).map((session) => ({
+          week,
+          day: session.day,
+          title: session.title,
+          exercises: session.exercises,
+        }))
+      )
+    )
+
+    if (validationError) {
+      showToast({
+        type: "error",
+        text: validationError,
       })
       return
     }

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { supabase } from "@/lib/supabase"
+import { submitCoachingFeedback } from "@/lib/submitCoachingFeedback"
 
 type Props = {
   videoId: string
@@ -25,13 +25,14 @@ export default function FeedbackBox({
   async function saveFeedback() {
     setMessage("Saving...")
 
-    const { error } = await supabase
-      .from("exercise_videos")
-      .update({
+        const { error } = await submitCoachingFeedback([
+      {
+        kind: "video",
+        id: videoId,
         feedback,
-        reviewed: true,
-      })
-      .eq("id", videoId)
+        markReviewed: true,
+      },
+    ])
 
     if (error) {
       setMessage(`Failed: ${error.message}`)

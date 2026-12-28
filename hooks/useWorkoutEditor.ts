@@ -101,12 +101,32 @@ export default function useWorkoutEditor({
     useState<ExerciseEntry[]>(initialFormData)
 
   const [prefillMode, setPrefillMode] = useState<
-    "unset" | "previous" | "blank"
-  >("unset")
+  "unset" | "previous" | "blank"
+>(existingLogs.length > 0 ? "blank" : "unset")
 
   const [confirmedSets, setConfirmedSets] = useState<
-    Record<string, boolean>
-  >({})
+  Record<string, boolean>
+>(() => {
+  const confirmed: Record<string, boolean> = {}
+
+  exercises.forEach((exercise, exerciseIndex) => {
+    const existingLog = existingLogs.find(
+      (log: any) =>
+        String(log.exercise_name || "").toLowerCase().trim() ===
+        String(exercise.name || "").toLowerCase().trim()
+    )
+
+    if (!Array.isArray(existingLog?.sets_completed)) return
+
+    existingLog.sets_completed.forEach(
+      (_set: any, setIndex: number) => {
+        confirmed[getSetKey(exerciseIndex, setIndex)] = true
+      }
+    )
+  })
+
+  return confirmed
+})
 
   function fillFromPreviousSession() {
     setPrefillMode("previous")

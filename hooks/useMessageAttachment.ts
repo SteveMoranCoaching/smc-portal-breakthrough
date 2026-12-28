@@ -13,7 +13,8 @@ type AttachmentLink = {
 }
 
 export default function useMessageAttachment(
-  messageId: string
+  messageId: string,
+  attachmentIndex: number = 0
 ) {
   const [url, setUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -52,6 +53,7 @@ export default function useMessageAttachment(
           body: JSON.stringify({
             messageId,
             mode,
+            attachmentIndex,
           }),
         }
       )
@@ -71,7 +73,7 @@ export default function useMessageAttachment(
 
       return data
     },
-    [messageId]
+    [messageId, attachmentIndex]
   )
 
   const load = useCallback(

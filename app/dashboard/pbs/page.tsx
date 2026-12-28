@@ -13,7 +13,6 @@ type PB = {
   estimated_1rm: number
   previous_best: number | null
   created_at: string
-  team_feed_status: string
 }
 
 const glassCard =
@@ -56,18 +55,6 @@ function getPBImprovement(pb: PB) {
   if (difference <= 0) return "New record logged"
 
   return `+${Number(difference.toFixed(1))}kg improvement`
-}
-
-function getStatusStyle(status: string) {
-  if (status === "approved") {
-    return "border-green-400/20 bg-green-400/10 text-green-300"
-  }
-
-  if (status === "pending") {
-    return "border-yellow-400/20 bg-yellow-400/10 text-yellow-300"
-  }
-
-  return "border-white/10 bg-white/[0.04] text-white/45"
 }
 
 function TrophyIcon() {
@@ -136,7 +123,7 @@ export default async function ClientPBsPage() {
   const { data: pbs, error } = await supabase
     .from("exercise_pbs")
     .select(
-      "id, exercise_name, pb_type, weight, reps, estimated_1rm, previous_best, created_at, team_feed_status"
+      "id, exercise_name, pb_type, weight, reps, estimated_1rm, previous_best, created_at"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
@@ -165,12 +152,12 @@ export default async function ClientPBsPage() {
   const totalPBs = allPBs.length
   const totalExercises = exerciseNames.length
 
-  const approvedPBs = allPBs.filter(
-    (pb) => pb.team_feed_status === "approved"
+  const heaviestPBs = allPBs.filter(
+    (pb) => pb.pb_type === "heaviest"
   ).length
 
-  const pendingPBs = allPBs.filter(
-    (pb) => pb.team_feed_status === "pending"
+  const repPBs = allPBs.filter(
+    (pb) => pb.pb_type === "rep"
   ).length
 
   const latestPB = allPBs[0]
@@ -229,19 +216,19 @@ export default async function ClientPBsPage() {
 
             <div className={innerCard + " p-4"}>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/35">
-                Team Feed
+                Heaviest PBs
               </p>
-              <p className="mt-2 text-3xl font-black text-green-300">
-                {approvedPBs}
+              <p className="mt-2 text-3xl font-black text-yellow-300">
+                {heaviestPBs}
               </p>
             </div>
 
             <div className={innerCard + " p-4"}>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/35">
-                Review
+                Rep PBs
               </p>
               <p className="mt-2 text-3xl font-black text-yellow-300">
-                {pendingPBs}
+                {repPBs}
               </p>
             </div>
           </div>
@@ -329,7 +316,7 @@ export default async function ClientPBsPage() {
                   .sort((a, b) => b.weight - a.weight)[0]
 
                 const bestEstimated = exercisePBs
-                  .filter((pb) => pb.pb_type === "estimated_1rm")
+                  .filter((pb) => pb.estimated_1rm > 0)
                   .sort((a, b) => b.estimated_1rm - a.estimated_1rm)[0]
 
                 const bestRepPB = exercisePBs
@@ -459,13 +446,7 @@ export default async function ClientPBsPage() {
                                 {getPBImprovement(pb)}
                               </span>
 
-                              <span
-                                className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] ${getStatusStyle(
-                                  pb.team_feed_status
-                                )}`}
-                              >
-                                {pb.team_feed_status}
-                              </span>
+
                             </div>
                           </div>
                         </div>

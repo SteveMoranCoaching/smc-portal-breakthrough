@@ -33,7 +33,9 @@ export default function ProfilePage() {
         </p>
       </header>
 
-      <NotificationSettings />
+            <NotificationSettings
+        showCoachingPreferences
+      />
 
     </div>
   )

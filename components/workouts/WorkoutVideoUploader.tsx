@@ -1,6 +1,6 @@
 "use client"
 
-import FileUploader from "@/components/FileUploader"
+import MultiFileUploader from "@/components/MultiFileUploader"
 
 type UploadedVideo = {
   path: string
@@ -16,8 +16,11 @@ type WorkoutVideoUploaderProps = {
   videos: UploadedVideo[]
   disabled?: boolean
   onUploaded: (video: UploadedVideo) => void
-  onClear: () => void
   onRemove: (videoIndex: number) => void
+  onStatusChange?: (
+    uploading: boolean,
+    hasFailures: boolean
+  ) => void
 }
 
 export default function WorkoutVideoUploader({
@@ -27,20 +30,21 @@ export default function WorkoutVideoUploader({
   videos,
   disabled = false,
   onUploaded,
-  onClear,
   onRemove,
+  onStatusChange,
 }: WorkoutVideoUploaderProps) {
   return (
     <details className="mt-2 rounded-xl border border-white/[0.055] bg-black/20">
       <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2">
         <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/45">
-            Training Video
+            Training Videos
           </p>
 
           {videos.length > 0 && (
             <p className="mt-0.5 text-[10px] text-smc-gold/65">
-              {videos.length} {videos.length === 1 ? "video" : "videos"} attached
+              {videos.length}{" "}
+              {videos.length === 1 ? "video" : "videos"} attached
             </p>
           )}
         </div>
@@ -51,42 +55,26 @@ export default function WorkoutVideoUploader({
       </summary>
 
       <div className="border-t border-white/[0.05] p-2">
-        <FileUploader
+        <MultiFileUploader
           bucket="exercise-videos"
           pathPrefix={`${userId}/${sessionId}/${exerciseIndex}`}
           accept="video/*"
-          label="Add training video"
-          buttonLabel="Choose video"
+          label="Add training videos"
+          maxFiles={10}
           maxVideoMb={500}
           disabled={disabled}
           onUploaded={onUploaded}
-          onClear={onClear}
+          onRemove={(video) => {
+            const videoIndex = videos.findIndex(
+              (entry) => entry.path === video.path
+            )
+
+            if (videoIndex !== -1) {
+              onRemove(videoIndex)
+            }
+          }}
+          onStatusChange={onStatusChange}
         />
-
-        {videos.length > 0 && (
-          <div className="mt-2 space-y-1.5">
-            {videos.map((video, videoIndex) => (
-              <div
-                key={`${video.path}-${videoIndex}`}
-                className="flex min-h-9 items-center justify-between gap-2 rounded-xl border border-smc-gold/20 bg-smc-gold/[0.06] px-2.5 py-1.5"
-              >
-                <p className="min-w-0 truncate text-[10px] font-bold text-smc-gold/80">
-                  {video.name}
-                </p>
-
-                <button
-                  type="button"
-                  onClick={() => onRemove(videoIndex)}
-                  disabled={disabled}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-500/15 bg-red-500/[0.07] text-sm font-black text-red-300/75 transition active:scale-95 disabled:opacity-40"
-                  aria-label={`Remove ${video.name}`}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </details>
   )

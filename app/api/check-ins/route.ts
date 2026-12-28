@@ -2,32 +2,16 @@ import { NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 import { createSupabaseServerClient } from "@/lib/supabaseServer"
 import { checkCheckInAchievements } from "@/lib/achievements"
+import { notifyAssignedCoach } from "@/lib/notifyAssignedCoach"
+import { createSupabaseAdminClient } from "@/lib/supabaseAdmin"
+import { getCheckInWeek } from "@/lib/checkInWeek"
+import { validateCheckInDraft } from "@/lib/checkInDraft"
 
-function getWeekWindow() {
-  const now = new Date()
-  const day = now.getDay()
-  const diff = now.getDate() - day + (day === 0 ? -6 : 1)
-
-  const monday = new Date(now)
-  monday.setDate(diff)
-  monday.setHours(0, 0, 0, 0)
-
-  const nextMonday = new Date(monday)
-  nextMonday.setDate(monday.getDate() + 7)
-
-  return {
-    weekStart: monday.toISOString(),
-    weekEnd: nextMonday.toISOString(),
-  }
-}
-
-function isCheckInWindowOpen() {
-  const day = new Date().getDay()
-
-  return day === 5 || day === 6 || day === 0
-}
+export const runtime = "nodejs"
 
 export async function POST(request: Request) {
+  let committedCheckInId: string | null = null
+
   try {
     const supabase = await createSupabaseServerClient()
 
@@ -43,212 +27,238 @@ export async function POST(request: Request) {
       )
     }
 
-    if (!isCheckInWindowOpen()) {
-      return NextResponse.json(
-        { error: "Weekly check-ins are available from Friday through Sunday." },
-        { status: 403 }
-      )
-    }
+    const {
+  data: isAthlete,
+  error: membershipError,
+} = await supabase.rpc("is_coaching_athlete")
 
-    const { weekStart, weekEnd } = getWeekWindow()
+if (membershipError) {
+  return NextResponse.json(
+    { error: "Could not verify coaching access." },
+    { status: 500 }
+  )
+}
 
-    const { data: existingThisWeek, error: existingCheckInError } =
-      await supabase
-        .from("check_ins")
-        .select("id")
-        .eq("user_id", user.id)
-        .gte("created_at", weekStart)
-        .lt("created_at", weekEnd)
-        .maybeSingle()
+if (!isAthlete) {
+  return NextResponse.json(
+    { error: "Coaching athlete access required." },
+    { status: 403 }
+  )
+}
 
-    if (existingCheckInError) {
-      console.error(
-        "Check-in duplicate lookup error:",
-        existingCheckInError
-      )
+const week = getCheckInWeek()
 
-      return NextResponse.json(
-        { error: "Could not verify this week's check-in status." },
-        { status: 500 }
-      )
-    }
+if (!week.submissionOpen) {
+  return NextResponse.json(
+    {
+      error: "Weekly check-ins can be submitted from Friday through Sunday.",
+      code: "WINDOW_CLOSED",
+    },
+    { status: 403 }
+  )
+}
 
-    if (existingThisWeek) {
-      return NextResponse.json(
-        { error: "You've already completed this week's check-in." },
-        { status: 409 }
-      )
-    }
+const formData = await request.formData()
 
-    const formData = await request.formData()
+const submittedWeekKey = String(
+  formData.get("weekKey") || ""
+)
 
-    const painNiggles =
-      formData.get("pain_niggles") === "yes"
+if (submittedWeekKey !== week.weekKey) {
+  return NextResponse.json(
+    {
+      error: "A new check-in week has started. Refresh this page.",
+      code: "WEEK_CHANGED",
+    },
+    { status: 409 }
+  )
+}
 
-    const { data: createdCheckIn, error: checkInError } =
-      await supabase
-        .from("check_ins")
-        .insert({
-          user_id: user.id,
+const expectedRevision = Number(
+  formData.get("expectedRevision")
+)
 
-          bodyweight: null,
+if (
+  !Number.isSafeInteger(expectedRevision) ||
+  expectedRevision < 1
+) {
+  return NextResponse.json(
+    { error: "Please save your check-in before submitting." },
+    { status: 400 }
+  )
+}
 
-          training_rating:
-            Number(formData.get("training_rating")) || null,
+let payload
 
-          training_enjoyment:
-            Number(formData.get("training_enjoyment")) || null,
+try {
+  payload = validateCheckInDraft(
+    JSON.parse(
+      String(formData.get("draftPayload") || "")
+    )
+  )
+} catch (error) {
+  return NextResponse.json(
+    {
+      error:
+        error instanceof Error
+          ? error.message
+          : "Invalid check-in contents.",
+    },
+    { status: 400 }
+  )
+}
 
-          pain_niggles: painNiggles,
+const admin = createSupabaseAdminClient()
 
-          pain_notes: painNiggles
-            ? String(formData.get("pain_notes") || "").trim()
-            : null,
+const { data: result, error: checkInError } =
+  await admin.rpc("submit_weekly_check_in", {
+    p_user_id: user.id,
+    p_week_start: submittedWeekKey,
+    p_expected_revision: expectedRevision,
+    p_payload: payload,
+  })
 
-          recovery_rating:
-            Number(formData.get("recovery_rating")) || null,
+if (checkInError || !result) {
+  console.error(
+    "Controlled check-in submission failed:",
+    checkInError?.code
+  )
 
-          sleep_hours:
-            Number(formData.get("sleep_hours")) || null,
+  return NextResponse.json(
+    { error: "Could not submit your check-in." },
+    { status: 500 }
+  )
+}
 
-          sleep_quality:
-            Number(formData.get("sleep_quality")) || null,
+if (result.code === "WEEK_CHANGED") {
+  return NextResponse.json(
+    {
+      error: "A new check-in week has started. Refresh this page.",
+      code: "WEEK_CHANGED",
+    },
+    { status: 409 }
+  )
+}
 
-          stress_rating:
-            Number(formData.get("stress_rating")) || null,
+if (result.code === "WINDOW_CLOSED") {
+  return NextResponse.json(
+    {
+      error: "The check-in submission window is closed.",
+      code: "WINDOW_CLOSED",
+    },
+    { status: 403 }
+  )
+}
 
-          fatigue_rating:
-            Number(formData.get("fatigue_rating")) || null,
+if (result.code === "ALREADY_SUBMITTED") {
+  return NextResponse.json(
+    {
+      error: "You've already completed this week's check-in.",
+      code: "ALREADY_SUBMITTED",
+    },
+    { status: 409 }
+  )
+}
 
-          nutrition_rating:
-            Number(formData.get("nutrition_rating")) || null,
+if (result.code === "REVISION_CONFLICT") {
+  return NextResponse.json(
+    {
+      error: "Your check-in has changed on another device. Synchronise your latest changes before submitting.",
+      code: "REVISION_CONFLICT",
+    },
+    { status: 409 }
+  )
+}
 
-          weekly_win:
-            String(formData.get("weekly_win") || "").trim() || null,
+if (result.success !== true || !result.checkInId) {
+  return NextResponse.json(
+    { error: "Could not confirm check-in submission." },
+    { status: 500 }
+  )
+}
 
-          weekly_challenge:
-            String(formData.get("weekly_challenge") || "").trim() || null,
+const createdCheckIn = {
+  id: String(result.checkInId),
+}
 
-          support_needed:
-            String(formData.get("support_needed") || "").trim() || null,
-
-          cardio_steps:
-            String(formData.get("cardio_steps") || "").trim(),
-
-          notes:
-            String(formData.get("notes") || "").trim(),
-
-          reviewed: false,
-          feedback_seen: true,
-          manual_entry: false,
-          submitted_by: "client",
-          coach_id: null,
-        })
-        .select("id")
-        .single()
-
-    if (checkInError || !createdCheckIn) {
-      console.error("Check-in submit error:", checkInError)
-
-      return NextResponse.json(
-        {
-          error:
-            checkInError?.message ||
-            "Could not create your check-in.",
-        },
-        { status: 500 }
-      )
-    }
+committedCheckInId = createdCheckIn.id
 
     const dayKeys = [
-      "mon",
-      "tue",
-      "wed",
-      "thu",
-      "fri",
-      "sat",
-      "sun",
-    ]
-
-    const now = new Date()
-    const currentDay = now.getDay()
-    const daysSinceMonday =
-      currentDay === 0 ? 6 : currentDay - 1
-
-    const monday = new Date(now)
-    monday.setHours(12, 0, 0, 0)
-    monday.setDate(now.getDate() - daysSinceMonday)
+  "mon",
+  "tue",
+  "wed",
+  "thu",
+  "fri",
+  "sat",
+  "sun",
+] as const
 
     const dailyMetricRows = dayKeys
-      .map((dayKey, index) => {
-        const calories = Number(
-          formData.get(`nutrition_${dayKey}_calories`)
-        )
+  .map((dayKey) => {
+    const nutritionTracked =
+      payload.nutrition_not_tracked !== "yes"
 
-        const protein = Number(
-          formData.get(`nutrition_${dayKey}_protein`)
-        )
+    const calories = nutritionTracked
+      ? Number(payload[`nutrition_${dayKey}_calories`])
+      : 0
 
-        const carbs = Number(
-          formData.get(`nutrition_${dayKey}_carbs`)
-        )
+    const protein = nutritionTracked
+      ? Number(payload[`nutrition_${dayKey}_protein`])
+      : 0
 
-        const fat = Number(
-          formData.get(`nutrition_${dayKey}_fat`)
-        )
+    const carbs = nutritionTracked
+      ? Number(payload[`nutrition_${dayKey}_carbs`])
+      : 0
 
-        const bodyweight = Number(
-          formData.get(`activity_${dayKey}_bodyweight`)
-        )
+    const fat = nutritionTracked
+      ? Number(payload[`nutrition_${dayKey}_fat`])
+      : 0
 
-        const steps = Number(
-          formData.get(`activity_${dayKey}_steps`)
-        )
+    const bodyweight = Number(
+      payload[`activity_${dayKey}_bodyweight`]
+    )
 
-        const cardioMinutes = Number(
-          formData.get(`activity_${dayKey}_cardio`)
-        )
+    const steps = Number(
+      payload[`activity_${dayKey}_steps`]
+    )
 
-        const hasDailyData =
-          calories > 0 ||
-          protein > 0 ||
-          carbs > 0 ||
-          fat > 0 ||
-          bodyweight > 0 ||
-          steps > 0 ||
-          cardioMinutes > 0
+    const cardioMinutes = Number(
+      payload[`activity_${dayKey}_cardio`]
+    )
 
-        if (!hasDailyData) return null
+    const hasDailyData =
+      calories > 0 ||
+      protein > 0 ||
+      carbs > 0 ||
+      fat > 0 ||
+      bodyweight > 0 ||
+      steps > 0 ||
+      cardioMinutes > 0
 
-        const metricDate = new Date(monday)
-        metricDate.setDate(monday.getDate() + index)
+    if (!hasDailyData) return null
 
-        return {
-          user_id: user.id,
-          check_in_id: createdCheckIn.id,
+    return {
+      user_id: user.id,
+      check_in_id: createdCheckIn.id,
 
-          metric_date: [
-            metricDate.getFullYear(),
-            String(metricDate.getMonth() + 1).padStart(2, "0"),
-            String(metricDate.getDate()).padStart(2, "0"),
-          ].join("-"),
+      metric_date: week.metricDates[dayKey],
 
-          calories: calories > 0 ? calories : null,
-          protein: protein > 0 ? protein : null,
-          carbs: carbs > 0 ? carbs : null,
-          fat: fat > 0 ? fat : null,
+      calories: calories > 0 ? calories : null,
+      protein: protein > 0 ? protein : null,
+      carbs: carbs > 0 ? carbs : null,
+      fat: fat > 0 ? fat : null,
 
-          bodyweight:
-            bodyweight > 0 ? bodyweight : null,
+      bodyweight:
+        bodyweight > 0 ? bodyweight : null,
 
-          steps:
-            steps > 0 ? steps : null,
+      steps:
+        steps > 0 ? steps : null,
 
-          cardio_minutes:
-            cardioMinutes > 0 ? cardioMinutes : null,
-        }
-      })
-      .filter((row) => row !== null)
+      cardio_minutes:
+        cardioMinutes > 0 ? cardioMinutes : null,
+    }
+  })
+  .filter((row) => row !== null)
 
       const weeklyBodyweights = dailyMetricRows
   .map((row) => row.bodyweight)
@@ -312,11 +322,7 @@ if (averageBodyweight !== null) {
         "back",
       ] as const
 
-      const photoDate = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, "0"),
-        String(now.getDate()).padStart(2, "0"),
-      ].join("-")
+      const photoDate = week.todayKey
 
       for (const view of progressPhotoViews) {
         const storagePath = String(
@@ -359,30 +365,69 @@ if (averageBodyweight !== null) {
       }
     }
 
-    await checkCheckInAchievements(
-      supabase,
-      user.id
-    )
+        try {
+  await notifyAssignedCoach({
+    athleteUserId: user.id,
+    type: "checkin_submitted",
+    eventKey: `checkin_submitted:${createdCheckIn.id}`,
+    url: `/coach/check-ins/${createdCheckIn.id}`,
+  })
+} catch (error) {
+  console.error(
+    "Post-submission coach notification failed:",
+    error
+  )
+}
 
-    revalidatePath("/dashboard")
-    revalidatePath("/dashboard/check-ins")
-    revalidatePath("/coach")
+try {
+  await checkCheckInAchievements(
+    supabase,
+    user.id
+  )
+} catch (error) {
+  console.error(
+    "Post-submission achievement check failed:",
+    error
+  )
+}
+
+try {
+  revalidatePath("/dashboard")
+  revalidatePath("/dashboard/check-ins")
+  revalidatePath("/coach")
+} catch (error) {
+  console.error(
+    "Post-submission revalidation failed:",
+    error
+  )
+}
 
     return NextResponse.json({
       success: true,
       checkInId: createdCheckIn.id,
     })
   } catch (error) {
-    console.error("Check-in API error:", error)
-
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Something went wrong while submitting your check-in.",
-      },
-      { status: 500 }
+  if (committedCheckInId) {
+    console.error(
+      "Check-in committed but post-submission processing failed:",
+      committedCheckInId,
+      error
     )
+
+    return NextResponse.json({
+      success: true,
+      checkInId: committedCheckInId,
+      warning: "POST_SUBMISSION_PROCESSING_INCOMPLETE",
+    })
   }
+
+  console.error("Check-in API error:", error)
+
+  return NextResponse.json(
+    {
+      error: "Something went wrong while submitting your check-in.",
+    },
+    { status: 500 }
+  )
+}
 }

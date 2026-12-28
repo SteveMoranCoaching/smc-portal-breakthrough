@@ -81,7 +81,9 @@ export default function WorkoutSessionForm({
   previousLogs = [],
   exerciseDemos = [],
   existingLogs = [],
-  isEditMode = false,
+existingCompletion = null,
+existingVideos = [],
+isEditMode = false,
 
   // Coach logging mode
   mode = "client",
@@ -192,6 +194,7 @@ const [
 
 useEffect(() => {
   if (typeof window === "undefined") return
+  if (isEditMode) return
 
   const saved = window.localStorage.getItem(autosaveKey)
 
@@ -240,19 +243,66 @@ if (parsed?.circuitExerciseComplete) {
   setCircuitExerciseComplete(parsed.circuitExerciseComplete)
 }
   } catch {}
-}, [autosaveKey])
+}, [autosaveKey, isEditMode])
 
   const [keyboardActive, setKeyboardActive] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
   const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved">("idle")
   const [uploadingExercise, setUploadingExercise] = useState("")
+
+const [videoUploadStates, setVideoUploadStates] = useState<
+  Record<number, { uploading: boolean; hasFailures: boolean }>
+>({})
+
+const hasPendingVideoUploads = Object.values(
+  videoUploadStates
+).some((state) => state.uploading)
+
+const hasFailedVideoUploads = Object.values(
+  videoUploadStates
+).some((state) => state.hasFailures)
+
+const hasUnresolvedVideoUploads =
+  hasPendingVideoUploads || hasFailedVideoUploads
+
+function updateVideoUploadState(
+  exerciseIndex: number,
+  uploading: boolean,
+  hasFailures: boolean
+) {
+  setVideoUploadStates((current) => {
+    const previous = current[exerciseIndex]
+
+    if (
+      previous?.uploading === uploading &&
+      previous?.hasFailures === hasFailures
+    ) {
+      return current
+    }
+
+    return {
+      ...current,
+      [exerciseIndex]: {
+        uploading,
+        hasFailures,
+      },
+    }
+  })
+}
   const [complete, setComplete] = useState(false)
   const [pbResults, setPbResults] = useState<PBResult[]>([])
   const [showPBModal, setShowPBModal] = useState(false)
   const [showCompletionModal, setShowCompletionModal] = useState(false)
-  const [sessionRating, setSessionRating] = useState("")
-  const [sessionNotes, setSessionNotes] = useState("")
+  const [sessionRating, setSessionRating] = useState(
+  existingCompletion?.session_rating != null
+    ? String(existingCompletion.session_rating)
+    : ""
+)
+
+const [sessionNotes, setSessionNotes] = useState(
+  existingCompletion?.notes || ""
+)
   const [achievementUnlock, setAchievementUnlock] =
     useState<AchievementUnlock | null>(null)
   const {
@@ -281,7 +331,7 @@ if (parsed?.circuitExerciseComplete) {
 
  useEffect(() => {
   if (typeof window === "undefined") return
-  if (complete) return
+  if (complete || isEditMode) return
 
   setAutosaveStatus("saving")
 
@@ -538,8 +588,228 @@ function toggleCircuitItem(exerciseIndex: number, circuitName: string) {
     setComplete(true)
   }
 
+    function getWorkoutAmendment() {
+    const normaliseName = (name: any) =>
+      String(name || "").toLowerCase().trim()
+
+    const normaliseSets = (sets: any) => {
+      if (!Array.isArray(sets)) return []
+
+      return sets
+        .map((set: any) => ({
+          weight: String(set.weight ?? "").trim(),
+          bodyweight: String(set.bodyweight ?? "").trim(),
+          height: String(set.height ?? "").trim(),
+          speed: String(set.speed ?? "").trim(),
+          distance: String(set.distance ?? "").trim(),
+          reps: String(set.reps ?? "").trim(),
+          time: String(set.time ?? "").trim(),
+          calories: String(set.calories ?? "").trim(),
+          rounds: String(set.rounds ?? "").trim(),
+          rpe: String(set.rpe ?? "").trim(),
+        }))
+        .filter(hasSetData)
+    }
+
+    const changes: {
+      exercise_name: string
+      sets_completed: any[]
+      notes: string | null
+    }[] = []
+
+    formData.forEach((data, exerciseIndex) => {
+      const exercise = exercises[exerciseIndex]
+
+      if (!isMainExercise(exercise)) return
+
+      const exerciseName = String(exercise?.name || "").trim()
+
+      if (!exerciseName) return
+
+      const existingLog = existingLogs.find(
+        (log: any) =>
+          normaliseName(log.exercise_name) ===
+          normaliseName(exerciseName)
+      )
+
+      const originalSets = normaliseSets(
+        existingLog?.sets_completed
+      )
+
+      const amendedSets = normaliseSets(data.sets)
+
+      const originalNotes = String(existingLog?.notes ?? "")
+      const amendedNotes = String(data.notes ?? "")
+
+      const setsChanged =
+        JSON.stringify(originalSets) !==
+        JSON.stringify(amendedSets)
+
+      const notesChanged =
+        originalNotes !== amendedNotes
+
+      if (!setsChanged && !notesChanged) return
+
+      if (
+        !existingLog &&
+        amendedSets.length === 0 &&
+        !amendedNotes.trim()
+      ) {
+        return
+      }
+
+      changes.push({
+        exercise_name:
+          existingLog?.exercise_name || exerciseName,
+
+        sets_completed: setsChanged
+          ? amendedSets
+          : existingLog?.sets_completed ?? [],
+
+        notes: notesChanged
+          ? amendedNotes
+          : existingLog?.notes ?? null,
+      })
+    })
+
+    const expectedRating =
+      existingCompletion?.session_rating ?? null
+
+    const expectedNotes =
+      existingCompletion?.notes ?? null
+
+    const amendedRating =
+      sessionRating.trim() === ""
+        ? null
+        : Number(sessionRating)
+
+    const amendedNotes =
+      sessionNotes === String(expectedNotes ?? "")
+        ? expectedNotes
+        : sessionNotes.trim() || null
+
+    return {
+      expectedLogs: existingLogs.map((log: any) => ({
+        id: log.id,
+        exercise_name: log.exercise_name,
+        sets_completed: log.sets_completed,
+        notes: log.notes,
+      })),
+
+      changes,
+      expectedRating,
+      expectedNotes,
+      amendedRating,
+      amendedNotes,
+
+      hasChanges:
+        changes.length > 0 ||
+        amendedRating !== expectedRating ||
+        amendedNotes !== expectedNotes,
+    }
+  }
+
+  async function handleWorkoutAmendment() {
+    if (saving) return
+
+    if (!existingCompletion?.completed) {
+      setSaveError("Completed workout could not be found.")
+      return
+    }
+
+    if (existingCompletion.manual_entry) {
+      setSaveError("Coach-entered workouts cannot be amended.")
+      return
+    }
+
+    const amendment = getWorkoutAmendment()
+
+    if (!amendment.hasChanges) return
+
+    if (
+      amendment.amendedRating !== null &&
+      (
+        !Number.isInteger(amendment.amendedRating) ||
+        amendment.amendedRating < 1 ||
+        amendment.amendedRating > 10
+      )
+    ) {
+      setSaveError("Session rating must be between 1 and 10.")
+      return
+    }
+
+    if (formData.some((entry) => entry.videos.length > 0)) {
+      setSaveError(
+        "New video attachments are not supported when amending a completed workout."
+      )
+      return
+    }
+
+    setSaving(true)
+    setSaveError("")
+    setMessage("Saving workout changes...")
+
+    try {
+      const { data, error } = await supabase.rpc(
+        "amend_completed_workout",
+        {
+          p_programme_id: programmeId,
+          p_session_id: session.id,
+          p_expected_logs: amendment.expectedLogs,
+          p_changes: amendment.changes,
+          p_expected_rating: amendment.expectedRating,
+          p_expected_notes: amendment.expectedNotes,
+          p_session_rating: amendment.amendedRating,
+          p_session_notes: amendment.amendedNotes,
+        }
+      )
+
+      if (error) throw error
+
+      if (!data?.success) {
+        throw new Error("Workout changes could not be saved.")
+      }
+
+      setMessage("Workout changes saved.")
+
+      window.location.replace(
+        `/dashboard/workouts/${session.id}/completed`
+      )
+    } catch (err: any) {
+      setSaveError(
+        err?.message
+          ? `Couldn’t save changes: ${err.message}`
+          : "Couldn’t save workout changes. Please try again."
+      )
+
+      setMessage("")
+      setSaving(false)
+    }
+  }
+
   async function handleSave(completionConfirmed = false) {
-    if (!sessionStats.hasAnyLoggedWork || saving) return
+    if (saving) return
+
+    if (hasPendingVideoUploads) {
+      setSaveError(
+        "Please wait for your training videos to finish uploading."
+      )
+      return
+    }
+
+    if (hasFailedVideoUploads) {
+      setSaveError(
+        "Please retry or remove failed video uploads before completing your workout."
+      )
+      return
+    }
+
+    if (isEditMode) {
+      await handleWorkoutAmendment()
+      return
+    }
+
+    if (!sessionStats.hasAnyLoggedWork) return
 
     if (isCoachMode) {
   if (!onCoachSave) {
@@ -644,6 +914,16 @@ setMessage("")
       const historicalLogsByExercise = await fetchHistoricalLogsByExercise()
       const failedVideoRows: string[] = []
 
+      const { data: currentLogs, error: currentLogsError } =
+  await supabase
+    .from("workout_logs")
+    .select("id, exercise_name")
+    .eq("user_id", userId)
+    .eq("programme_id", programmeId)
+    .eq("session_id", session.id)
+
+if (currentLogsError) throw currentLogsError
+
       for (let i = 0; i < formData.length; i++) {
         const ex = exercises[i]
         if (!isMainExercise(ex)) continue
@@ -656,22 +936,35 @@ setMessage("")
         const completedSets = data.sets.filter(hasSetData)
 
         if (completedSets.length > 0 || data.notes.trim()) {
-          const existingLog = existingLogs.find(
+          const existingLog = (currentLogs || []).find(
             (log: any) =>
               String(log.exercise_name || "").toLowerCase().trim() ===
               String(exerciseName).toLowerCase().trim()
           )
 
-          const { error: logError } = await supabase.from("workout_logs").upsert({
-            id: existingLog?.id,
-            user_id: userId,
-            programme_id: programmeId,
-            session_id: session.id,
-            exercise_name: exerciseName,
+                    const logPayload = {
             sets_completed: completedSets,
             notes: data.notes,
-            reviewed: false,
-          })
+          }
+
+          const { error: logError } = existingLog?.id
+            ? await supabase
+                .from("workout_logs")
+                .update(logPayload)
+                .eq("id", existingLog.id)
+                .eq("user_id", userId)
+                .eq("programme_id", programmeId)
+                .eq("session_id", session.id)
+            : await supabase
+                .from("workout_logs")
+                .insert({
+                  ...logPayload,
+                  user_id: userId,
+                  programme_id: programmeId,
+                  session_id: session.id,
+                  exercise_name: exerciseName,
+                  reviewed: false,
+                })
 
           if (logError) throw logError
         }
@@ -734,19 +1027,71 @@ setMessage("")
         )
       }
 
-      const { error: completionError } = await supabase
-        .from("session_completions")
-        .upsert({
-          user_id: userId,
-          programme_id: programmeId,
-          session_id: session.id,
-          completed: true,
-          session_rating: sessionRating ? Number(sessionRating) : null,
-          notes: sessionNotes.trim() || null,
-        })
+            const { data: currentCompletion, error: completionLookupError } =
+        await supabase
+          .from("session_completions")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("programme_id", programmeId)
+          .eq("session_id", session.id)
+          .maybeSingle()
 
-      if (completionError) {
+      if (completionLookupError) throw completionLookupError
+
+      const completionPayload = {
+        completed: true,
+        session_rating: sessionRating ? Number(sessionRating) : null,
+        notes: sessionNotes.trim() || null,
+      }
+
+      const { error: completionError } = currentCompletion?.id
+        ? await supabase
+            .from("session_completions")
+            .update(completionPayload)
+            .eq("id", currentCompletion.id)
+            .eq("user_id", userId)
+            .eq("programme_id", programmeId)
+            .eq("session_id", session.id)
+        : await supabase
+            .from("session_completions")
+            .insert({
+              ...completionPayload,
+              user_id: userId,
+              programme_id: programmeId,
+              session_id: session.id,
+            })
+
+            if (completionError) {
         throw completionError
+      }
+
+      try {
+        const notificationResponse = await fetch(
+          "/api/notifications/workout-completed",
+          {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              programmeId,
+              sessionId: session.id,
+            }),
+          }
+        )
+
+        if (!notificationResponse.ok) {
+          console.error(
+            "Workout completion notification failed:",
+            notificationResponse.status
+          )
+        }
+      } catch (notificationError) {
+        console.error(
+          "Workout completion notification failed:",
+          notificationError
+        )
       }
 
       if (typeof window !== "undefined") {
@@ -825,7 +1170,7 @@ setMessage("")
       </div>
 
       <div className="space-y-3 pb-[calc(15rem+env(safe-area-inset-bottom))]">
-        {prefillMode === "unset" && (
+        {!isEditMode && prefillMode === "unset" && (
           <section className={`${card} p-2.5`}>
             <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-smc-gold/35 to-transparent" />
 
@@ -1252,25 +1597,55 @@ const generatedWarmupsExpanded =
       }
     />
 
-    <WorkoutVideoUploader
-      userId={userId}
-      sessionId={session.id}
-      exerciseIndex={exerciseIndex}
-      videos={formData[exerciseIndex]?.videos || []}
-      disabled={saving || complete}
-      onUploaded={(video) =>
-        addUploadedVideo(exerciseIndex, video)
-      }
-      onClear={() =>
-        clearUploadedVideos(exerciseIndex)
-      }
-      onRemove={(videoIndex) =>
-        removeUploadedVideo(
-          exerciseIndex,
-          videoIndex
-        )
-      }
-    />
+    {isEditMode && (() => {
+  const savedVideos = existingVideos.filter(
+    (video: any) =>
+      video.exercise_index != null
+        ? video.exercise_index === exerciseIndex
+        : String(video.exercise_name || "").toLowerCase().trim() ===
+          exerciseName.toLowerCase().trim()
+  )
+
+  if (!savedVideos.length) return null
+
+  return (
+    <div className="mt-3 rounded-xl border border-smc-gold/15 bg-smc-gold/[0.04] p-3">
+      <p className="text-xs font-bold text-smc-gold">
+        {savedVideos.length} previously uploaded{" "}
+        {savedVideos.length === 1 ? "video" : "videos"} retained
+      </p>
+      <p className="mt-1 text-[10px] text-white/45">
+        Existing videos will remain attached to this session.
+      </p>
+    </div>
+  )
+})()}
+
+            {!isEditMode && (
+      <WorkoutVideoUploader
+        userId={userId}
+        sessionId={session.id}
+        exerciseIndex={exerciseIndex}
+        videos={formData[exerciseIndex]?.videos || []}
+        disabled={saving || complete}
+        onUploaded={(video) =>
+          addUploadedVideo(exerciseIndex, video)
+        }
+        onRemove={(videoIndex) =>
+          removeUploadedVideo(
+            exerciseIndex,
+            videoIndex
+          )
+        }
+        onStatusChange={(uploading, hasFailures) =>
+          updateVideoUploadState(
+            exerciseIndex,
+            uploading,
+            hasFailures
+          )
+        }
+      />
+    )}
   </WorkoutExerciseCard>
 )
           
@@ -1290,7 +1665,52 @@ const generatedWarmupsExpanded =
 )}
               </div>
 
-     {!keyboardActive && (
+           {isEditMode && (
+        <div className="mb-5 rounded-[1.35rem] border border-white/10 bg-white/[0.03] p-4">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-smc-gold">
+            Session Feedback
+          </p>
+
+          <div className="mt-4">
+            <label className="mb-2 block text-[10px] font-black uppercase tracking-[0.18em] text-white/35">
+              Session Rating /10
+            </label>
+
+            <input
+              type="number"
+              min="1"
+              max="10"
+              step="1"
+              value={sessionRating}
+              onChange={(e) => {
+                setSessionRating(e.target.value)
+                setSaveError("")
+              }}
+              placeholder="8"
+              className="h-12 w-full rounded-2xl border border-white/[0.07] bg-black/35 px-4 text-center text-lg font-black text-white outline-none placeholder:text-white/20 focus:border-smc-gold/70"
+            />
+          </div>
+
+          <div className="mt-4">
+            <label className="mb-2 block text-[10px] font-black uppercase tracking-[0.18em] text-white/35">
+              Session Notes
+            </label>
+
+            <textarea
+              value={sessionNotes}
+              onChange={(e) => {
+                setSessionNotes(e.target.value)
+                setSaveError("")
+              }}
+              placeholder="How did the session feel?"
+              rows={4}
+              className="w-full rounded-2xl border border-white/[0.07] bg-black/25 p-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-smc-gold/60"
+            />
+          </div>
+        </div>
+      )}
+
+      {!keyboardActive && (
   <div className="fixed inset-x-0 bottom-[calc(5.9rem+env(safe-area-inset-bottom))] z-40 px-3"> 
   <div className="mx-auto w-full max-w-5xl rounded-[1.35rem] border border-white/[0.07] bg-black/90 p-2 shadow-[0_-10px_32px_rgba(0,0,0,0.78)] backdrop-blur-xl">
             <div className="mb-2 flex items-center justify-between px-1">
@@ -1306,7 +1726,16 @@ const generatedWarmupsExpanded =
             <button
               type="button"
               onClick={() => handleSave()}
-              disabled={saving || !sessionStats.hasAnyLoggedWork}
+              disabled={
+                saving ||
+                hasUnresolvedVideoUploads ||
+                (
+                  isEditMode
+                    ? !getWorkoutAmendment().hasChanges ||
+                      Boolean(existingCompletion?.manual_entry)
+                    : !sessionStats.hasAnyLoggedWork
+                )
+              }
               className="min-h-12 w-full rounded-2xl bg-smc-gold py-3 text-[15px] font-black text-black shadow-[0_0_20px_rgba(201,164,92,0.18)] transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45"
             >
               {getSaveButtonText()}

@@ -7,6 +7,8 @@ import CoachDesktopNav from "@/components/CoachDesktopNav"
 import type { CoachNavItem } from "@/components/ui/SMCCoachNavItem"
 import { getReviewCounts } from "@/lib/coach/getReviewCounts"
 import PortalChatLayout from "@/components/messaging/PortalChatLayout"
+import NotificationProvider from "@/components/notifications/NotificationProvider"
+import NotificationPanel from "@/components/notifications/NotificationPanel"
 
 export const dynamic = "force-dynamic"
 
@@ -46,16 +48,11 @@ export default async function CoachLayout({
   const { count: clientCount } = await supabase
   .from("clients")
   .select("*", { count: "exact", head: true })
+  .eq("coach_id", user.id)
   .eq("status", "Active")
 
   const reviewCounts = await getReviewCounts(supabase)
 const reviewQueueCount = reviewCounts.total
-
-  const { count: pendingPBCount } = await supabase
-    .from("exercise_pbs")
-    .select("*", { count: "exact", head: true })
-    .eq("team_feed_status", "pending")
-    .eq("pb_type", "estimated_1rm")
 
   const { count: newEnquiryCount } = await supabase
   .from("coaching_enquiries")
@@ -78,12 +75,6 @@ const reviewQueueCount = reviewCounts.total
     href: "/coach/review",
     icon: "review",
     badge: reviewQueueCount,
-  },
-  {
-    label: "PB Approvals",
-    href: "/coach/pbs/review",
-    icon: "trophy",
-    badge: pendingPBCount || 0,
   },
   {
     label: "Messages",
@@ -137,17 +128,24 @@ const reviewQueueCount = reviewCounts.total
         currentUserId={user.id}
       />
 
-      <PortalChatLayout
-        variant="coach"
-        desktopNav={
-          <CoachDesktopNav items={navItems} />
-        }
-        mobileNav={
-          <CoachMobileNav items={navItems} />
-        }
+            <NotificationProvider
+        key={user.id}
+        currentUserId={user.id}
       >
-        {children}
-      </PortalChatLayout>
+        <PortalChatLayout
+          variant="coach"
+          desktopNav={
+            <CoachDesktopNav items={navItems} />
+          }
+          mobileNav={
+            <CoachMobileNav items={navItems} />
+          }
+        >
+          {children}
+        </PortalChatLayout>
+
+        <NotificationPanel />
+      </NotificationProvider>
     </main>
   )
 }

@@ -294,20 +294,6 @@ if (clientUserIds.length > 0) {
   }
 }
 
-  const { data: pendingPBs } =
-  clientUserIds.length > 0
-    ? await supabase
-        .from("exercise_pbs")
-        .select(
-          "id, user_id, exercise_name, pb_type, weight, reps, estimated_1rm, previous_best, created_at, team_feed_status"
-        )
-        .in("user_id", clientUserIds)
-        .eq("team_feed_status", "pending")
-        .neq("pb_type", "estimated_1rm")
-        .order("created_at", { ascending: false })
-        .limit(10)
-    : { data: [] }
-
 const { data: videos } =
   clientUserIds.length > 0
     ? await supabase
@@ -361,13 +347,12 @@ const newVideoCount = videos?.filter((video) => !video.reviewed).length || 0
 const newLogCount = workoutLogs?.filter((log) => !log.reviewed).length || 0
 const newCheckInCount =
   recentCheckIns?.filter((checkIn) => !checkIn.reviewed).length || 0
-const pendingPBCount = pendingPBs?.length || 0
 const unreadMessageCount = unreadMessages || 0
 
 const reviewQueueCount = reviewCounts.total
 
 const totalNewItems =
-  reviewQueueCount + unreadMessageCount + pendingPBCount
+  reviewQueueCount + unreadMessageCount
 
   videos?.forEach((video) => {
     if (!video.reviewed) {
@@ -657,9 +642,7 @@ const cells = programmeForecastWeeks.map((week) =>
   const missionTitle =
   reviewQueueCount > 0
     ? `${reviewQueueCount} review item${reviewQueueCount === 1 ? "" : "s"} need your eyes`
-    : pendingPBCount > 0
-      ? `${pendingPBCount} PB${pendingPBCount === 1 ? "" : "s"} pending approval`
-      : unreadMessageCount > 0
+    : unreadMessageCount > 0
         ? `${unreadMessageCount} unread message${unreadMessageCount === 1 ? "" : "s"}`
         : "All clear for now"
 
@@ -717,9 +700,7 @@ const cells = programmeForecastWeeks.map((week) =>
   href={
     reviewQueueCount > 0
       ? "/coach/review"
-      : pendingPBCount > 0
-        ? "/coach/pbs/review"
-        : unreadMessageCount > 0
+      : unreadMessageCount > 0
           ? "/coach/messages"
           : "/coach/calendar"
   }
@@ -727,27 +708,15 @@ const cells = programmeForecastWeeks.map((week) =>
 >
   {reviewQueueCount > 0
     ? "Start Review"
-    : pendingPBCount > 0
-      ? "Review PBs"
-      : unreadMessageCount > 0
+    : unreadMessageCount > 0
         ? "Open Messages"
         : "Open Calendar"}
 </Link>
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 lg:grid-cols-2">
-            <Link
-              href="/coach/review"
-              className={`${innerCard} min-h-[68px] bg-black/50 transition hover:border-smc-gold/40`}
-            >
-              <p className="text-[8px] uppercase tracking-[0.18em] text-white/42">
-                Waiting
-              </p>
-              <p className="mt-1 text-xl font-black text-smc-gold">
-                {reviewQueueCount}
-              </p>
-            </Link>
+          <div className="grid grid-cols-2 gap-2">
+
 
             <Link
               href="/coach/messages"
@@ -778,18 +747,7 @@ const cells = programmeForecastWeeks.map((week) =>
               </p>
             </Link>
 
-            <Link
-  href="/coach/pbs/review"
-  className={`${innerCard} min-h-[68px] bg-black/50 transition hover:border-smc-gold/40`}
->
-  <p className="text-[8px] uppercase tracking-[0.18em] text-white/42">
-    PBs
-  </p>
 
-  <p className="mt-1 text-xl font-black text-white">
-    {pendingPBCount}
-  </p>
-</Link>
           </div>
         </div>
       </section>
@@ -972,7 +930,7 @@ const progress = isPreviousWeek
       </h2>
     </div>
 
-    <div className="grid gap-2 md:grid-cols-3">
+    <div className="grid gap-2 md:grid-cols-2">
       <Link
         href="/coach/review"
         className={`${shellCard} block min-h-[96px] transition hover:border-smc-gold/35 hover:bg-white/[0.035]`}
@@ -992,24 +950,7 @@ const progress = isPreviousWeek
         </div>
       </Link>
 
-      <Link
-        href="/coach/pbs/review"
-        className={`${shellCard} block min-h-[96px] transition hover:border-smc-gold/35 hover:bg-white/[0.035]`}
-      >
-        <div className="relative z-10">
-          <p className="text-[8px] font-black uppercase tracking-[0.24em] text-smc-gold/75">
-            PB Approvals
-          </p>
 
-          <h2 className="mt-1.5 text-2xl font-black text-white">
-            {pendingPBCount}
-          </h2>
-
-          <p className="mt-1 text-[11px] leading-4 text-white/42">
-            Estimated 1RM PBs awaiting community approval.
-          </p>
-        </div>
-      </Link>
 
       <Link
         href="/coach/messages"

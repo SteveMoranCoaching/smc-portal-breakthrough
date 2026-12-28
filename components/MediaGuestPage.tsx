@@ -31,8 +31,14 @@ type UploadItem = {
 
 const MAX_FILE_SIZE = 1073741824
 const BUCKET = "smc-media"
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
+
+const SUPABASE_PROJECT_REF =
+  new URL(SUPABASE_URL).hostname.split(".")[0]
+
 const TUS_ENDPOINT =
-  "https://kxnjumpwcnktpqtunndh.storage.supabase.co/storage/v1/upload/resumable/sign"
+  `https://${SUPABASE_PROJECT_REF}.storage.supabase.co/storage/v1/upload/resumable/sign`
 
 function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`

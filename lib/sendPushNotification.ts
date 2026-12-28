@@ -2,6 +2,7 @@
 import "server-only"
 
 import webpush from "web-push"
+import { isValidPushSubscription } from "@/lib/validatePushSubscription"
 
 let vapidConfigured = false
 
@@ -46,6 +47,16 @@ export async function sendPushNotification(
   },
   payload: PushNotificationPayload
 ) {
+    if (
+    !isValidPushSubscription(
+      subscription.endpoint,
+      subscription.p256dh,
+      subscription.auth
+    )
+  ) {
+    throw new Error("Invalid push subscription")
+  }
+
   configureVapid()
 
   return webpush.sendNotification(

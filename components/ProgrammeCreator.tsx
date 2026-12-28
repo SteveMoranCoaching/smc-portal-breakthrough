@@ -7,6 +7,7 @@ import ExerciseLibraryPanel, {
   type LibraryExercise,
 } from "@/components/programmes/ExerciseLibraryPanel"
 import ProgrammeExerciseTile from "@/components/programmes/ProgrammeExerciseTile"
+import { validateUniqueExercises } from "../lib/programmes/validation"
 
 type Client = {
   id: string
@@ -979,6 +980,25 @@ function moveExercise(
       showToast({
         type: "error",
         text: "Add a valid programme length before saving.",
+      })
+      return
+    }
+
+    const validationError = validateUniqueExercises(
+      weeks.flatMap((week) =>
+        (sessionsByWeek[week] ?? []).map((session) => ({
+          week,
+          day: session.day,
+          title: session.title,
+          exercises: session.exercises,
+        }))
+      )
+    )
+
+    if (validationError) {
+      showToast({
+        type: "error",
+        text: validationError,
       })
       return
     }

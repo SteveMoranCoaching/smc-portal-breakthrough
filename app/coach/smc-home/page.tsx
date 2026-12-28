@@ -1,4 +1,4 @@
-import { requireCoach } from "@/lib/authGuards"
+import { requireSmcCoach } from "@/lib/authGuards"
 import TeamFeed from "@/components/TeamFeed"
 
 import { revalidatePath } from "next/cache"
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic"
 async function createTeamFeedPost(formData: FormData) {
   "use server"
 
-  await requireCoach()
+  await requireSmcCoach()
 
   const title = String(formData.get("title") || "").trim()
   const body = String(formData.get("body") || "").trim()
@@ -94,7 +94,7 @@ export default async function CoachSmcHomePage({
     notified?: string
   }>
 }) {
-  await requireCoach()
+  await requireSmcCoach()
 
   const params = await searchParams
   const posted = params.posted === "true"

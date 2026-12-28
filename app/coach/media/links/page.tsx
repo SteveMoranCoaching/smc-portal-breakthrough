@@ -1,12 +1,12 @@
 
 import Link from "next/link"
-import { requireCoach } from "@/lib/authGuards"
+import { requireSmcCoach } from "@/lib/authGuards"
 import MediaInvitationManager from "@/components/MediaInvitationManager"
 
 export const dynamic = "force-dynamic"
 
 export default async function MediaInvitationsPage() {
-  const { supabase } = await requireCoach()
+  const { supabase } = await requireSmcCoach()
 
   const { data: invitations, error } = await supabase
     .from("media_upload_links")

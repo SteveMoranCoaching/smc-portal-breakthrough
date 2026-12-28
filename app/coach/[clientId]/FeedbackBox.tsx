@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { supabase } from "@/lib/supabase"
+import { submitCoachingFeedback } from "@/lib/submitCoachingFeedback"
 
 const reviewedStyle = {
   backgroundColor: "#22c55e",
@@ -33,10 +34,13 @@ export default function FeedbackBox({
     setSaving(true)
     setSaved(false)
 
-    const { error } = await supabase
-      .from("exercise_videos")
-      .update({ feedback })
-      .eq("id", videoId)
+        const { error } = await submitCoachingFeedback([
+      {
+        kind: "video",
+        id: videoId,
+        feedback,
+      },
+    ])
 
     setSaving(false)
 

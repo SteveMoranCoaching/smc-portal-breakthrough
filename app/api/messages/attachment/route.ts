@@ -47,13 +47,17 @@ export async function POST(request: Request) {
       .catch(() => null)
 
     const messageId = body?.messageId
-    const mode = body?.mode ?? "view"
+const mode = body?.mode ?? "view"
+const attachmentIndex = body?.attachmentIndex ?? 0
 
     if (
-      typeof messageId !== "string" ||
-      !UUID_PATTERN.test(messageId) ||
-      !["view", "download"].includes(mode)
-    ) {
+  typeof messageId !== "string" ||
+  !UUID_PATTERN.test(messageId) ||
+  !["view", "download"].includes(mode) ||
+  !Number.isInteger(attachmentIndex) ||
+  attachmentIndex < 0 ||
+  attachmentIndex > 9
+) {
       return respond(
         { error: "Invalid attachment request" },
         400
@@ -73,7 +77,8 @@ export async function POST(request: Request) {
           client_user_id,
           attachment_path,
           attachment_type,
-          attachment_name
+          attachment_name,
+          attachments
         `)
         .eq("id", messageId)
         .maybeSingle()
@@ -86,13 +91,12 @@ export async function POST(request: Request) {
     }
 
     if (
-      !message ||
-      !message.attachment_path ||
-      (
-        message.sender_id !== user.id &&
-        message.recipient_id !== user.id
-      )
-    ) {
+  !message ||
+  (
+    message.sender_id !== user.id &&
+    message.recipient_id !== user.id
+  )
+) {
       return respond(
         { error: "Attachment not found" },
         404
@@ -118,10 +122,38 @@ export async function POST(request: Request) {
       )
     }
 
-    // Never sign an arbitrary browser-supplied path.
+    // Resolve attachments exclusively from the authorised message.
 
-    const parts =
-      message.attachment_path.split("/")
+const attachments =
+  Array.isArray(message.attachments) &&
+  message.attachments.length > 0
+    ? message.attachments
+    : message.attachment_path
+      ? [
+          {
+            path: message.attachment_path,
+            type: message.attachment_type,
+            name: message.attachment_name,
+          },
+        ]
+      : []
+
+const attachment = attachments[attachmentIndex]
+
+if (
+  !attachment ||
+  typeof attachment.path !== "string" ||
+  !["image", "video", "file"].includes(attachment.type)
+) {
+  return respond(
+    { error: "Attachment not found" },
+    404
+  )
+}
+
+// Never sign an arbitrary browser-supplied path.
+
+const parts = attachment.path.split("/")
 
     if (
       parts.length !== 3 ||
@@ -145,20 +177,24 @@ export async function POST(request: Request) {
         : VIEW_EXPIRY
 
     const safeName =
-      (message.attachment_name || "attachment")
-        .replace(/[\r\n/\\]/g, "-")
-        .slice(0, 200)
+  (
+    typeof attachment.name === "string"
+      ? attachment.name || "attachment"
+      : "attachment"
+  )
+    .replace(/[\r\n/\\]/g, "-")
+    .slice(0, 200)
 
-    const download =
-      mode === "download" ||
-      message.attachment_type === "file"
+const download =
+  mode === "download" ||
+  attachment.type === "file"
 
     const { data, error } =
       await admin.storage
         .from(BUCKET)
         .createSignedUrl(
-          message.attachment_path,
-          expiry,
+  attachment.path,
+  expiry,
           download
             ? { download: safeName }
             : undefined

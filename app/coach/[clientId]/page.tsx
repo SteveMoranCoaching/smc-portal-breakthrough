@@ -14,6 +14,13 @@ import {
   getEffectiveProgrammeWeek,
 } from "@/lib/programmes/progression"
 
+import {
+  requireAssignedClient,
+  requireAssignedProgramme,
+  requireAssignedSession,
+} from "@/lib/coach/requireAssignedClient"
+import { saveCoachingFeedback } from "@/lib/saveCoachingFeedback"
+
 export const dynamic = "force-dynamic"
 
 const shellCard =
@@ -35,9 +42,8 @@ async function updateClientProfile(formData: FormData) {
 
   if (!clientId) return
 
-  await requireCoach()
-
-  const admin = createSupabaseAdminClient()
+  const { user, admin } =
+  await requireAssignedClient(clientId)
 
   const { error } = await admin
   .from("clients")
@@ -47,6 +53,7 @@ async function updateClientProfile(formData: FormData) {
     coach_notes: coachNotes,
   })
   .eq("id", clientId)
+.eq("coach_id", user.id)
 
 if (error) {
   console.error("Client profile update failed:", {
@@ -73,24 +80,8 @@ async function addManualCheckIn(formData: FormData) {
     redirect("/coach/clients?manualCheckInError=missing-client-id")
   }
 
-  const { user } = await requireCoach()
-const admin = createSupabaseAdminClient()
-
-  const { data: client, error: clientError } = await admin
-    .from("clients")
-    .select("id, user_id")
-    .eq("id", clientId)
-    .single()
-
-  if (clientError || !client?.user_id) {
-    console.error("Manual check-in client lookup failed:", clientError)
-
-    redirect(
-      `/coach/${clientId}?manualCheckInError=${encodeURIComponent(
-        clientError?.message || "Client user_id not found"
-      )}`
-    )
-  }
+const { user, client, admin } =
+  await requireAssignedClient(clientId)
 
   const { error } = await admin.from("check_ins").insert({
     user_id: client.user_id,
@@ -139,16 +130,17 @@ async function updateProgrammeWeekOverride(formData: FormData) {
     )
   }
 
-  await requireCoach()
+  const { client, supabase } =
+  await requireAssignedProgramme(clientId, programmeId)
 
-  const admin = createSupabaseAdminClient()
-
-  const { data: updatedProgramme, error: updateError } = await admin
+  const { data: updatedProgramme, error: updateError } =
+  await supabase
     .from("programmes")
     .update({
       coach_current_week: week,
     })
     .eq("id", programmeId)
+    .eq("user_id", client.user_id)
     .select("id, title, coach_current_week")
     .single()
 
@@ -188,8 +180,16 @@ async function toggleSessionCompletionOverride(formData: FormData) {
     redirect(`/coach/${clientId || ""}?tab=programme`)
   }
 
-  const { user } = await requireCoach()
-  const admin = createSupabaseAdminClient()
+  const { user, client, admin } =
+  await requireAssignedSession(
+    clientId,
+    programmeId,
+    sessionId
+  )
+
+if (clientUserId !== client.user_id) {
+  throw new Error("Client ownership verification failed.")
+}
 
   const { data: existing, error: lookupError } = await admin
     .from("session_completions")
@@ -224,6 +224,9 @@ async function toggleSessionCompletionOverride(formData: FormData) {
         : "coach_override",
     })
     .eq("id", existing.id)
+    .eq("user_id", client.user_id)
+.eq("programme_id", programmeId)
+.eq("session_id", sessionId)
 
   if (updateError) {
     console.error("Session completion override update failed:", {
@@ -280,27 +283,56 @@ async function updateSessionCompletionFeedback(formData: FormData) {
   const coachFeedback = String(formData.get("coachFeedback") || "").trim()
 
   if (!clientId || !completionId) {
-    redirect(`/coach/${clientId || ""}?tab=logs&sessionFeedbackError=${encodeURIComponent("Missing client or session completion")}`)
+    redirect(
+      `/coach/${clientId || ""}?tab=logs&sessionFeedbackError=${encodeURIComponent(
+        "Missing client or session completion"
+      )}`
+    )
   }
 
-  await requireCoach()
+  const { client, supabase } =
+    await requireAssignedClient(clientId)
 
-  const admin = createSupabaseAdminClient()
+  const { data: completion, error: lookupError } =
+    await supabase
+      .from("session_completions")
+      .select("id")
+      .eq("id", completionId)
+      .eq("user_id", client.user_id)
+      .maybeSingle()
 
-  const { error } = await admin
-    .from("session_completions")
-    .update({
-      coach_feedback: coachFeedback || null,
-      feedback_read: false,
-    })
-    .eq("id", completionId)
-
-  if (error) {
-    console.error("Session feedback update failed:", error)
-
+  if (lookupError || !completion) {
     redirect(
       `/coach/${clientId}?tab=logs&sessionFeedbackError=${encodeURIComponent(
-        error.message
+        "Session completion not found."
+      )}`
+    )
+  }
+
+  let feedbackError: string | null = null
+
+  try {
+    const result = await saveCoachingFeedback([
+      {
+        kind: "session",
+        id: completionId,
+        feedback: coachFeedback,
+      },
+    ])
+
+    if (!result.success) {
+      feedbackError =
+        result.error || "Feedback update failed."
+    }
+  } catch (error) {
+    console.error("Session feedback update failed:", error)
+    feedbackError = "Feedback update failed."
+  }
+
+  if (feedbackError) {
+    redirect(
+      `/coach/${clientId}?tab=logs&sessionFeedbackError=${encodeURIComponent(
+        feedbackError
       )}`
     )
   }
@@ -312,7 +344,6 @@ async function updateSessionCompletionFeedback(formData: FormData) {
 
   redirect(`/coach/${clientId}?tab=logs&sessionFeedbackUpdated=true`)
 }
-
 
 function formatDateTime(dateString?: string | null) {
   if (!dateString) return "No date"

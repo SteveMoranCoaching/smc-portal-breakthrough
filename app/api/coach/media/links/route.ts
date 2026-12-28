@@ -40,13 +40,15 @@ async function getCoach() {
 
   if (error || !user) return null
 
-  const { data: profile, error: profileError } = await supabase
+  const { data: isSmcCoach, error: membershipError } =
+  await supabase.rpc("is_smc_coach")
+   await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
     .single()
 
-  if (profileError || profile?.role !== "coach") return null
+  if (membershipError || isSmcCoach !== true) return null
 
   return { supabase, user }
 }

@@ -12,6 +12,7 @@ export type Message = {
   attachment_path?: string | null
   attachment_type?: string | null
   attachment_name?: string | null
+attachments?: MessageAttachment[] | null
 }
 
 export type MessageCursor = {

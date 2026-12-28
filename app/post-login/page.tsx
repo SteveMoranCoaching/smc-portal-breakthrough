@@ -14,15 +14,19 @@ export default async function PostLoginPage() {
     redirect("/login")
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single()
+  const { data: isCoach, error: coachError } =
+    await supabase.rpc("is_coaching_coach")
 
-  if (profile?.role === "coach") {
+  if (!coachError && isCoach === true) {
     redirect("/coach")
   }
 
-  redirect("/dashboard")
+  const { data: isAthlete, error: athleteError } =
+    await supabase.rpc("is_coaching_athlete")
+
+  if (!athleteError && isAthlete === true) {
+    redirect("/dashboard")
+  }
+
+  redirect("/account")
 }

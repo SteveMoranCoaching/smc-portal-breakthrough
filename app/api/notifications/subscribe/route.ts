@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server"
 import { createSupabaseServerClient } from "@/lib/supabaseServer"
+import { isValidPushSubscription } from "@/lib/validatePushSubscription"
 
 export async function POST(request: Request) {
   try {
+    const origin = request.headers.get("origin")
+
+    if (origin !== new URL(request.url).origin) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403 }
+      )
+    }
+
     const supabase = await createSupabaseServerClient()
 
     const {
@@ -10,33 +20,33 @@ export async function POST(request: Request) {
       error: userError,
     } = await supabase.auth.getUser()
 
-    if (userError) {
+    if (userError || !user) {
       return NextResponse.json(
-        { error: "User lookup failed", detail: userError.message },
-        { status: 500 }
+        { error: "Unauthorised" },
+        { status: 401 }
       )
     }
 
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorised" }, { status: 401 })
+    const { data: hasAccess, error: accessError } =
+      await supabase.rpc("has_coaching_access")
+
+    if (accessError || hasAccess !== true) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403 }
+      )
     }
 
     const subscription = await request.json()
+      .catch(() => null)
 
     const endpoint = subscription?.endpoint
     const p256dh = subscription?.keys?.p256dh
     const auth = subscription?.keys?.auth
 
-    if (!endpoint || !p256dh || !auth) {
+    if (!isValidPushSubscription(endpoint, p256dh, auth)) {
       return NextResponse.json(
-        {
-          error: "Invalid subscription",
-          detail: {
-            hasEndpoint: Boolean(endpoint),
-            hasP256dh: Boolean(p256dh),
-            hasAuth: Boolean(auth),
-          },
-        },
+        { error: "Invalid subscription" },
         { status: 400 }
       )
     }
@@ -49,7 +59,9 @@ export async function POST(request: Request) {
           endpoint,
           p256dh,
           auth,
-          user_agent: request.headers.get("user-agent"),
+          user_agent:
+            request.headers.get("user-agent")?.slice(0, 500) ||
+            null,
         },
         {
           onConflict: "endpoint",
@@ -59,23 +71,24 @@ export async function POST(request: Request) {
       .single()
 
     if (error) {
+      console.error(
+        "Notification subscription failed:",
+        error.code
+      )
+
       return NextResponse.json(
-        {
-          error: "Subscription insert failed",
-          detail: error.message,
-          code: error.code,
-        },
+        { error: "Unable to enable notifications" },
         { status: 500 }
       )
     }
 
-    return NextResponse.json({ success: true, id: data?.id })
-  } catch (error) {
+    return NextResponse.json({
+      success: true,
+      id: data?.id,
+    })
+  } catch {
     return NextResponse.json(
-      {
-        error: "Unexpected subscribe error",
-        detail: error instanceof Error ? error.message : String(error),
-      },
+      { error: "Unable to enable notifications" },
       { status: 500 }
     )
   }

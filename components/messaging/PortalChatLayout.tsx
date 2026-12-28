@@ -5,8 +5,9 @@ import {
   type ReactNode,
   useEffect,
 } from "react"
-
 import { usePathname } from "next/navigation"
+import NotificationBell from "@/components/notifications/NotificationBell"
+import SMCLogo from "@/components/brand/SMCLogo"
 
 type PortalChatLayoutProps = {
   variant: "coach" | "athlete"
@@ -111,13 +112,33 @@ export default function PortalChatLayout({
 
   return (
     <>
-      <div
+            <div
         className={
           isConversation
             ? "mx-auto min-h-0 w-full lg:max-w-3xl lg:px-4 lg:py-6"
             : "mx-auto min-h-screen w-full max-w-md px-4 pb-32 pt-5"
         }
       >
+                {!isConversation && pathname !== "/dashboard" && (
+          <header className="smc-competition mb-4 flex items-center justify-between rounded-smc-lg border border-smc-border bg-smc-panel px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <SMCLogo size={40} decorative />
+
+              <div className="min-w-0">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-smc-gold">
+                  Steve Moran Coaching
+                </p>
+
+                <p className="mt-0.5 text-sm font-semibold text-white">
+                  Athlete Portal
+                </p>
+              </div>
+            </div>
+
+            <NotificationBell />
+          </header>
+        )}
+
         {children}
       </div>
 

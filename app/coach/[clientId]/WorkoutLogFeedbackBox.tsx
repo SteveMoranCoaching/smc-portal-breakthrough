@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { supabase } from "@/lib/supabase"
+import { submitCoachingFeedback } from "@/lib/submitCoachingFeedback"
 
 export default function WorkoutLogFeedbackBox({
   logId,
@@ -28,13 +28,14 @@ export default function WorkoutLogFeedbackBox({
 
     const shouldMarkReviewed = feedback.trim().length > 0
 
-    const { error } = await supabase
-      .from("workout_logs")
-      .update({
-        coach_feedback: feedback,
-        reviewed: shouldMarkReviewed ? true : reviewed,
-      })
-      .eq("id", logId)
+        const { error } = await submitCoachingFeedback([
+      {
+        kind: "log",
+        id: logId,
+        feedback,
+        markReviewed: shouldMarkReviewed || reviewed,
+      },
+    ])
 
     setSaving(false)
 

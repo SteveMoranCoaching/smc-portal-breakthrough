@@ -8,13 +8,25 @@ export default async function TeamFeed() {
     data: { user },
   } = await supabase.auth.getUser()
 
+  if (!user) return null
+
+  const {
+    data: isSmcMember,
+    error: membershipError,
+  } = await supabase.rpc("is_smc_member")
+
+  if (membershipError || isSmcMember !== true) {
+    return null
+  }
+
   const { data: feedPosts } = await supabase
     .from("team_feed_posts")
     .select("id, title, body, type, created_at")
     .order("created_at", { ascending: false })
     .limit(10)
 
-  const postIds = feedPosts?.map((post) => post.id) || []
+  const postIds =
+    feedPosts?.map((post) => post.id) || []
 
   const { data: reactions } =
     postIds.length > 0
@@ -34,20 +46,21 @@ export default async function TeamFeed() {
       : { data: [] }
 
   const commenterUserIds = Array.from(
-    new Set(comments?.map((comment) => comment.user_id) || [])
+    new Set(
+      comments?.map((comment) => comment.user_id) || []
+    )
   )
 
   const { data: clients } =
     commenterUserIds.length > 0
-      ? await supabase
-          .from("clients")
-          .select("user_id, name")
-          .in("user_id", commenterUserIds)
+      ? await supabase.rpc("get_smc_community_names", {
+          p_user_ids: commenterUserIds,
+        })
       : { data: [] }
 
   return (
     <TeamFeedClient
-      currentUserId={user?.id || ""}
+      currentUserId={user.id}
       initialPosts={feedPosts || []}
       initialReactions={reactions || []}
       initialComments={comments || []}

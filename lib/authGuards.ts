@@ -24,3 +24,16 @@ export async function requireCoach() {
 
   return { supabase, user, profile }
 }
+
+export async function requireSmcCoach() {
+  const context = await requireCoach()
+
+  const { data: isSmcCoach, error } =
+    await context.supabase.rpc("is_smc_coach")
+
+  if (error || isSmcCoach !== true) {
+    redirect("/coach")
+  }
+
+  return context
+}

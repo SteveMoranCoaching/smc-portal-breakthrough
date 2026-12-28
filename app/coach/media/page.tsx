@@ -1,6 +1,6 @@
 
 import Link from "next/link"
-import { requireCoach } from "@/lib/authGuards"
+import { requireSmcCoach } from "@/lib/authGuards"
 import MediaReviewInbox from "@/components/MediaReviewInbox"
 import MediaFolderLibrary from "@/components/MediaFolderLibrary"
 
@@ -24,7 +24,7 @@ const MEDIA_COLUMNS =
   "id, folder_id, original_filename, display_name, uploader_name, athlete_name, event_name, media_type, file_size_bytes, status, created_at"
 
 export default async function CoachMediaPage() {
-  const { supabase } = await requireCoach()
+  const { supabase } = await requireSmcCoach()
 
   const [
   { count: invitationCount, error: invitationsError },

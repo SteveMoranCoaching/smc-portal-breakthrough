@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { supabase } from "@/lib/supabase"
+import { submitCoachingFeedback } from "@/lib/submitCoachingFeedback"
 import ReviewQueueFilters, {
   type ReviewFilter,
 } from "@/components/coach/ReviewQueueFilters"
@@ -374,13 +374,13 @@ return prescribedExercise?.prescription || ""
     setSavingId("session-feedback")
     setMessage("")
 
-    const { error } = await supabase
-      .from("session_completions")
-      .update({
-        coach_feedback: getSessionFeedbackValue(),
-        feedback_read: false,
-      })
-      .eq("id", current.completion?.id)
+        const { error } = await submitCoachingFeedback([
+      {
+        kind: "session",
+        id: current.completion?.id,
+        feedback: getSessionFeedbackValue(),
+      },
+    ])
 
     setSavingId("")
 
@@ -421,22 +421,16 @@ return prescribedExercise?.prescription || ""
     setSavingId(`${type}-${item.id}`)
     setMessage("")
 
-    const feedback = getFeedbackValue(type, item)
-    const table = type === "video" ? "exercise_videos" : "workout_logs"
+        const feedback = getFeedbackValue(type, item)
 
-    const updateData =
-      type === "video"
-        ? {
-            feedback,
-            ...(markReviewed ? { reviewed: true } : {}),
-          }
-        : {
-            coach_feedback: feedback,
-            feedback_read: false,
-            ...(markReviewed ? { reviewed: true } : {}),
-          }
-
-    const { error } = await supabase.from(table).update(updateData).eq("id", item.id)
+    const { error } = await submitCoachingFeedback([
+      {
+        kind: type,
+        id: item.id,
+        feedback,
+        markReviewed,
+      },
+    ])
 
     setSavingId("")
 
@@ -480,66 +474,73 @@ scrollReviewToTop()
     }
   }
 
-  async function markWholeSessionReviewed() {
-  if (!current || current.type !== "session") return
+    async function markWholeSessionReviewed() {
+    if (!current || current.type !== "session") return
 
-  setSavingId("whole-session")
-  setMessage("")
+    setSavingId("whole-session")
+    setMessage("")
 
-  const logUpdates = session.logs
-    .filter((log) => log.id)
-    .map((log) =>
-      supabase
-        .from("workout_logs")
-        .update({
-          coach_feedback: getFeedbackValue("log", log),
-          feedback_read: false,
-          reviewed: true,
-        })
-        .eq("id", log.id)
+    const entries: {
+      kind: "session" | "log" | "video"
+      id: string
+      feedback: string
+      markReviewed?: boolean
+    }[] = []
+
+    if (current.completion?.id) {
+      entries.push({
+        kind: "session",
+        id: current.completion.id,
+        feedback: getSessionFeedbackValue(),
+      })
+    }
+
+    for (const log of current.logs) {
+      if (!log.id) continue
+
+      entries.push({
+        kind: "log",
+        id: log.id,
+        feedback: getFeedbackValue("log", log),
+        markReviewed: true,
+      })
+    }
+
+    for (const video of current.videos) {
+      if (!video.id) continue
+
+      entries.push({
+        kind: "video",
+        id: video.id,
+        feedback: getFeedbackValue("video", video),
+        markReviewed: true,
+      })
+    }
+
+    if (entries.length === 0) {
+      setSavingId("")
+      setMessage("No reviewable records found.")
+      return
+    }
+
+    const { error } =
+      await submitCoachingFeedback(entries)
+
+    setSavingId("")
+
+    if (error) {
+      setMessage(`Save failed: ${error.message}`)
+      return
+    }
+
+    setReviewItems((items) =>
+      items.filter((item) => item.id !== current.id)
     )
 
-  const videoUpdates = session.videos
-    .filter((video) => video.id)
-    .map((video) =>
-      supabase
-        .from("exercise_videos")
-        .update({
-          feedback: getFeedbackValue("video", video),
-          reviewed: true,
-        })
-        .eq("id", video.id)
-    )
-
-  const updates = [...logUpdates, ...videoUpdates]
-
-  if (current.completion?.id) {
-    updates.unshift(
-      supabase
-        .from("session_completions")
-        .update({
-          coach_feedback: getSessionFeedbackValue(),
-          feedback_read: false,
-        })
-        .eq("id", current.completion.id)
-    )
+    setMessage("Session reviewed.")
+    router.refresh()
+    scrollReviewToTop()
   }
-
-  const results = await Promise.all(updates)
-  const firstError = results.find((result) => result.error)?.error
-
-  setSavingId("")
-
-  if (firstError) {
-    setMessage(`Save failed: ${firstError.message}`)
-    return
-  }
-
-  setReviewItems((items) => items.filter((item) => item.id !== current.id))
-  setMessage("Session reviewed.")
-router.refresh()
-scrollReviewToTop()
-}
 
     function skipSession() {
     if (!current || savingId !== "") return
@@ -627,14 +628,14 @@ scrollReviewToTop()
       setSavingId(`check-in-${current.id}`)
       setMessage("")
 
-      const { error } = await supabase
-        .from("check_ins")
-        .update({
-          reviewed: true,
-          coach_feedback: checkInFeedback,
-          feedback_seen: false,
-        })
-        .eq("id", current.id)
+            const { error } = await submitCoachingFeedback([
+        {
+          kind: "checkin",
+          id: current.id,
+          feedback: checkInFeedback,
+          markReviewed: true,
+        },
+      ])
 
       setSavingId("")
 

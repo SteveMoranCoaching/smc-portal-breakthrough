@@ -168,11 +168,25 @@ export default function ConversationView({
   }, [markMessagesRead])
 
   const handleSend = useCallback(
-    async (
+        async (
       body: string,
-      attachment: MessageAttachment | null
+      attachment: MessageAttachment | MessageAttachment[] | null
     ) => {
-      if (!body.trim() && !attachment) return
+      const attachments = Array.isArray(attachment)
+        ? attachment
+        : attachment
+          ? [attachment]
+          : []
+
+      if (!body.trim() && attachments.length === 0) return
+
+      if (attachments.length > 10) {
+        throw new Error(
+          "Maximum 10 attachments per message."
+        )
+      }
+
+      const firstAttachment = attachments[0]
 
       const { data, error } = await supabase
         .from("messages")
@@ -183,12 +197,13 @@ export default function ConversationView({
           body: body.trim() || null,
           read_by_coach: isCoach,
           read_by_client: !isCoach,
+          attachments,
           attachment_path:
-            attachment?.path || null,
+            firstAttachment?.path || null,
           attachment_type:
-            attachment?.type || null,
+            firstAttachment?.type || null,
           attachment_name:
-            attachment?.name || null,
+            firstAttachment?.name || null,
         })
         .select("*")
         .single()

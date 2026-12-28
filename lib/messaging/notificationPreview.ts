@@ -1,7 +1,9 @@
-
 type NotificationMessage = {
   body?: string | null
   attachment_type?: string | null
+  attachments?: {
+    type: string
+  }[] | null
 }
 
 const MAX_PREVIEW_LENGTH = 160
@@ -32,7 +34,42 @@ export function getNotificationPreview(
     ?.trim()
     .replace(/\s+/g, " ")
 
-  const attachmentType = message.attachment_type
+  const attachments = Array.isArray(message.attachments)
+    ? message.attachments
+    : []
+
+  const attachmentCount = attachments.length
+
+  if (attachmentCount > 1) {
+    const allImages = attachments.every(
+      (attachment) => attachment.type === "image"
+    )
+
+    const allVideos = attachments.every(
+      (attachment) => attachment.type === "video"
+    )
+
+    const icon = allImages
+      ? "📷"
+      : allVideos
+        ? "🎥"
+        : "📎"
+
+    const label = allImages
+      ? "images"
+      : allVideos
+        ? "videos"
+        : "attachments"
+
+    return body
+      ? truncatePreview(
+          `${icon} ${attachmentCount} ${label} · ${body}`
+        )
+      : `${icon} Sent you ${attachmentCount} ${label}`
+  }
+
+  const attachmentType =
+    attachments[0]?.type || message.attachment_type
 
   if (attachmentType === "image") {
     return body

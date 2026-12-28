@@ -1,7 +1,9 @@
 "use client"
 
 import Image from "next/image"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import type { CheckInDraftPayload } from "@/lib/checkInDraft"
+import { useCheckInAutosave } from "@/hooks/useCheckInAutosave"
 import { supabase } from "@/lib/supabase"
 
 const premiumCard =
@@ -11,43 +13,52 @@ const innerPanel =
   "rounded-2xl border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.35)]"
 
 const inputClass =
-  "w-full rounded-2xl border border-zinc-800 bg-black/50 px-4 py-3 text-white outline-none placeholder:text-zinc-600 focus:border-yellow-500/70"
+  "w-full min-w-0 rounded-2xl border border-zinc-800 bg-black/50 px-3 py-3 text-base text-white outline-none placeholder:text-zinc-600 focus:border-[#C9A45C]/70 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 
 function RatingField({
   name,
   label,
   description,
+  value,
+  onChange,
 }: {
   name: string
   label: string
   description?: string
+  value: number | null
+  onChange: (value: number) => void
 }) {
-  const [value, setValue] = useState<number | null>(null)
-
   return (
-    <div className={`${innerPanel} p-4`}>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-black text-white">{label}</p>
-
-          {description && (
-            <p className="mt-1 text-xs leading-5 text-zinc-500">
-              {description}
-            </p>
-          )}
-        </div>
+    <div className={`${innerPanel} min-w-0 p-3`}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-semibold text-white">
+          {label}
+        </p>
 
         <div className="shrink-0 text-right">
-          <span className="text-xl font-black text-yellow-500">
+          <span className="text-xl font-black text-[#C9A45C]">
             {value ?? "—"}
           </span>
-          <span className="text-xs font-bold text-zinc-500"> / 10</span>
+
+          <span className="text-xs font-bold text-zinc-500">
+            {" / 10"}
+          </span>
         </div>
       </div>
 
-      <input type="hidden" name={name} value={value ?? ""} />
+      {description && (
+        <p className="mt-1 text-xs leading-5 text-zinc-500">
+          {description}
+        </p>
+      )}
 
-      <div className="mt-4 grid grid-cols-10 gap-1.5">
+      <input
+        type="hidden"
+        name={name}
+        value={value ?? ""}
+      />
+
+      <div className="mt-3 grid grid-cols-10 gap-1">
         {Array.from({ length: 10 }, (_, index) => {
           const rating = index + 1
           const selected = value !== null && rating <= value
@@ -56,12 +67,13 @@ function RatingField({
             <button
               key={rating}
               type="button"
-              onClick={() => setValue(rating)}
+              onClick={() => onChange(rating)}
               aria-label={`${label}: ${rating} out of 10`}
-              className={`h-9 rounded-lg border text-xs font-black transition ${
+              aria-pressed={value === rating}
+              className={`flex h-11 min-w-0 items-center justify-center rounded-lg border text-[11px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C9A45C] ${
                 selected
-                  ? "border-yellow-400 bg-yellow-500 text-black"
-                  : "border-zinc-800 bg-black/60 text-zinc-500 hover:border-yellow-500/50 hover:text-yellow-500"
+                  ? "border-[#C9A45C] bg-[#C9A45C] text-black"
+                  : "border-zinc-800 bg-black/60 text-zinc-400 hover:border-[#C9A45C]/50 hover:text-[#C9A45C]"
               }`}
             >
               {rating}
@@ -140,14 +152,55 @@ const initialProgressPhotos: ProgressPhotoState = {
 }
 
 export default function WeeklyCheckInForm({
+  userId,
+  weekKey,
   previousCoachFeedback,
   previousCoachFeedbackDate,
 }: {
+  userId: string
+  weekKey: string
   previousCoachFeedback?: string | null
   previousCoachFeedbackDate?: string | null
 }) {
 
-  const [hasPain, setHasPain] = useState(false)
+  const [ratings, setRatings] = useState<
+  Record<string, number>
+>({})
+
+function ratingProps(name: string) {
+  return {
+    value: ratings[name] ?? null,
+    onChange: (value: number) => {
+      setRatings((current) => ({
+        ...current,
+        [name]: value,
+      }))
+    },
+  }
+}
+
+const [textFields, setTextFields] =
+  useState<CheckInDraftPayload>({})
+
+function textFieldProps(name: string) {
+  return {
+    value: textFields[name] ?? "",
+    onChange: (
+      event: React.ChangeEvent<
+        HTMLInputElement | HTMLTextAreaElement
+      >
+    ) => {
+      const value = event.target.value
+
+      setTextFields((current) => ({
+        ...current,
+        [name]: value,
+      }))
+    },
+  }
+}
+
+const [hasPain, setHasPain] = useState(false)
 
   const [didNotTrackNutrition, setDidNotTrackNutrition] = useState(false)
 
@@ -230,6 +283,154 @@ function updateBodyActivityDay(
   )
 }
 
+const draftPayload = useMemo<CheckInDraftPayload>(() => {
+  const payload: CheckInDraftPayload = {
+    ...textFields,
+    pain_niggles: hasPain ? "yes" : "no",
+    nutrition_not_tracked: didNotTrackNutrition ? "yes" : "no",
+    has_progress_photos: "no",
+  }
+
+  for (const [name, value] of Object.entries(ratings)) {
+    payload[name] = String(value)
+  }
+
+  for (const day of nutritionDays) {
+    payload[`nutrition_${day.key}_calories`] = day.calories
+    payload[`nutrition_${day.key}_protein`] = day.protein
+    payload[`nutrition_${day.key}_carbs`] = day.carbs
+    payload[`nutrition_${day.key}_fat`] = day.fat
+  }
+
+  for (const day of bodyActivityDays) {
+    payload[`activity_${day.key}_bodyweight`] = day.bodyweight
+    payload[`activity_${day.key}_steps`] = day.steps
+    payload[`activity_${day.key}_cardio`] = day.cardioMinutes
+  }
+
+  return payload
+}, [
+  textFields,
+  ratings,
+  hasPain,
+  didNotTrackNutrition,
+  hasProgressPhotos,
+  nutritionDays,
+  bodyActivityDays,
+])
+
+function restoreDraft(payload: CheckInDraftPayload) {
+  const restoredRatings: Record<string, number> = {}
+  const restoredText: CheckInDraftPayload = {}
+
+  for (const name of [
+    "training_rating",
+    "training_enjoyment",
+    "recovery_rating",
+    "sleep_quality",
+    "stress_rating",
+    "fatigue_rating",
+    "nutrition_rating",
+  ]) {
+    const value = Number(payload[name])
+
+    if (Number.isInteger(value) && value >= 1 && value <= 10) {
+      restoredRatings[name] = value
+    }
+  }
+
+  for (const name of [
+    "pain_notes",
+    "notes",
+    "sleep_hours",
+    "weekly_win",
+    "weekly_challenge",
+    "support_needed",
+  ]) {
+    restoredText[name] = payload[name] ?? ""
+  }
+
+  setRatings(restoredRatings)
+  setTextFields(restoredText)
+
+  setHasPain(payload.pain_niggles === "yes")
+
+  setDidNotTrackNutrition(
+    payload.nutrition_not_tracked === "yes"
+  )
+
+  setHasProgressPhotos(false)
+
+  setNutritionDays(
+    initialNutritionDays.map((day) => ({
+      ...day,
+      calories: payload[`nutrition_${day.key}_calories`] ?? "",
+      protein: payload[`nutrition_${day.key}_protein`] ?? "",
+      carbs: payload[`nutrition_${day.key}_carbs`] ?? "",
+      fat: payload[`nutrition_${day.key}_fat`] ?? "",
+    }))
+  )
+
+  setBodyActivityDays(
+    initialBodyActivityDays.map((day) => ({
+      ...day,
+      bodyweight: payload[`activity_${day.key}_bodyweight`] ?? "",
+      steps: payload[`activity_${day.key}_steps`] ?? "",
+      cardioMinutes: payload[`activity_${day.key}_cardio`] ?? "",
+    }))
+  )
+}
+
+const autosave = useCheckInAutosave({
+  userId,
+  weekKey,
+  payload: draftPayload,
+  onRestore: restoreDraft,
+})
+
+const [showSavedToast, setShowSavedToast] = useState(false)
+const autosaveActivityRef = useRef(false)
+
+useEffect(() => {
+  if (
+    autosave.status === "pending" ||
+    autosave.status === "saving"
+  ) {
+    autosaveActivityRef.current = true
+    setShowSavedToast(false)
+    return
+  }
+
+  if (
+    autosave.status === "saved" &&
+    autosave.isSynced &&
+    autosaveActivityRef.current
+  ) {
+    setShowSavedToast(true)
+
+    const timeout = window.setTimeout(() => {
+      setShowSavedToast(false)
+      autosaveActivityRef.current = false
+    }, 3000)
+
+    return () => window.clearTimeout(timeout)
+  }
+
+  setShowSavedToast(false)
+}, [autosave.status, autosave.isSynced])
+
+const showAutosaveToast =
+  isSubmitting ||
+  autosave.status === "pending" ||
+  autosave.status === "saving" ||
+  autosave.status === "offline" ||
+  autosave.status === "error" ||
+  autosave.status === "conflict" ||
+  autosave.status === "locked" ||
+  (autosave.status === "saved" &&
+    autosave.isSynced &&
+    showSavedToast)
+
 const nutritionAverages = useMemo(
   () => ({
     calories: averageFilledValues(nutritionDays, "calories"),
@@ -275,23 +476,49 @@ const totalCardio =
     ? cardioValues.reduce((total, value) => total + value, 0)
     : null
 
-async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+async function handleSubmit(
+  event: React.FormEvent<HTMLFormElement>
+) {
   event.preventDefault()
 
   if (isSubmitting) return
 
+  const submission = autosave.beginSubmission()
+
+  if (!submission) {
+    setSubmitError(
+      "Please wait until your latest changes have been saved."
+    )
+    return
+  }
+
   setIsSubmitting(true)
   setSubmitError(null)
 
-  const formData = new FormData(event.currentTarget)
-
-  // The real photo Files live in React state.
-  // Remove the empty native file inputs from the Server Action payload.
-  formData.delete("progress_photo_front")
-  formData.delete("progress_photo_side")
-  formData.delete("progress_photo_back")
+  let submissionCompleted = false
 
   try {
+    const formData = new FormData(event.currentTarget)
+
+    formData.set(
+      "weekKey",
+      submission.weekKey
+    )
+
+    formData.set(
+      "expectedRevision",
+      String(submission.expectedRevision)
+    )
+
+    formData.set(
+      "draftPayload",
+      JSON.stringify(submission.payload)
+    )
+
+    formData.delete("progress_photo_front")
+    formData.delete("progress_photo_side")
+    formData.delete("progress_photo_back")
+
     if (hasProgressPhotos) {
       const {
         data: { user },
@@ -304,8 +531,18 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         )
       }
 
-      const photoDate = new Date().toLocaleDateString("en-CA")
-      const views: ProgressPhotoKey[] = ["front", "side", "back"]
+      const photoDate = new Date().toLocaleDateString(
+        "en-CA",
+        {
+          timeZone: "Europe/London",
+        }
+      )
+
+      const views: ProgressPhotoKey[] = [
+        "front",
+        "side",
+        "back",
+      ]
 
       for (const view of views) {
         const file = progressPhotos[view].file
@@ -313,17 +550,19 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         if (!file) continue
 
         const extension =
-          file.name.split(".").pop()?.toLowerCase() || "jpg"
+          file.name.split(".").pop()?.toLowerCase() ||
+          "jpg"
 
         const storagePath =
           `${user.id}/${photoDate}/${view}.${extension}`
 
-        const { error: uploadError } = await supabase.storage
-          .from("progress-photos")
-          .upload(storagePath, file, {
-            contentType: file.type || undefined,
-            upsert: true,
-          })
+        const { error: uploadError } =
+          await supabase.storage
+            .from("progress-photos")
+            .upload(storagePath, file, {
+              contentType: file.type || undefined,
+              upsert: true,
+            })
 
         if (uploadError) {
           throw new Error(
@@ -331,23 +570,13 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
           )
         }
 
-        formData.set(`progress_photo_${view}_path`, storagePath)
+        formData.set(
+          `progress_photo_${view}_path`,
+          storagePath
+        )
       }
     }
-  } catch (error) {
-    console.error("Check-in photo upload error:", error)
 
-    setSubmitError(
-      error instanceof Error
-        ? error.message
-        : "Something went wrong while uploading your progress photos."
-    )
-
-    setIsSubmitting(false)
-    return
-  }
-
-  try {
     const response = await fetch("/api/check-ins", {
       method: "POST",
       body: formData,
@@ -356,40 +585,162 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     const result = await response.json()
 
     if (!response.ok) {
+      if (
+        result.code === "REVISION_CONFLICT" ||
+        result.code === "ALREADY_SUBMITTED" ||
+        result.code === "WEEK_CHANGED" ||
+        result.code === "WINDOW_CLOSED"
+      ) {
+        await autosave.handleSubmissionConflict()
+      }
+
       throw new Error(
-        result?.error ||
+        result.error ||
           "Something went wrong while submitting your check-in."
       )
     }
+
+    if (result.success !== true) {
+      throw new Error(
+        "Could not confirm your check-in submission."
+      )
+    }
+
+    submissionCompleted = true
+
+    autosave.completeSubmission()
 
     window.location.assign(
       "/dashboard/check-ins?submitted=true"
     )
   } catch (error) {
-    console.error("Check-in submission error:", error)
+    console.error(
+      "Check-in submission error:",
+      error
+    )
 
     setSubmitError(
       error instanceof Error
         ? error.message
         : "Something went wrong while submitting your check-in."
     )
-
-    setIsSubmitting(false)
+  } finally {
+    if (!submissionCompleted) {
+      autosave.resume()
+      setIsSubmitting(false)
+    }
   }
 }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-5 pb-20">
+    {(autosave.status === "loading" ||
+    autosave.status === "conflict" ||
+    autosave.status === "error" ||
+    autosave.status === "offline" ||
+    autosave.status === "locked") && (
+    <div
+      id="check-in-autosave-status"
+      role="status"
+      aria-live="polite"
+      className={`${innerPanel} scroll-mt-6 p-4`}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+            autosave.status === "loading"
+              ? "animate-pulse bg-[#C9A45C]"
+              : autosave.status === "error"
+              ? "bg-red-400"
+              : "bg-amber-400"
+          }`}
+        />
+
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-white">
+            {autosave.status === "loading"
+              ? "Loading your check-in..."
+              : autosave.status === "conflict"
+              ? "Changes detected on another device"
+              : autosave.status === "offline"
+              ? "Waiting for connection"
+              : autosave.status === "locked"
+              ? "Check-in locked"
+              : "Unable to synchronise"}
+          </p>
+
+          <p className="mt-1 text-xs leading-5 text-zinc-500">
+            {autosave.error ||
+              (autosave.status === "offline"
+                ? autosave.localBackupAvailable
+                  ? "Your changes are backed up on this device."
+                  : "Local backup unavailable. Keep this page open."
+                : autosave.status === "loading"
+                ? "Retrieving your latest saved check-in."
+                : autosave.status === "locked"
+                ? "Refresh this page to view your current check-in status."
+                : "Please resolve the issue before continuing.")}
+          </p>
+        </div>
+      </div>
+
+      {autosave.status === "conflict" && (
+        <div className="mt-4 grid gap-2">
+          <p className="text-xs leading-5 text-zinc-400">
+            Choose which version to keep. Keeping your changes
+            will replace the latest saved version.
+          </p>
+
+          <button
+            type="button"
+            onClick={autosave.keepLocalDraft}
+            className="rounded-xl bg-[#C9A45C] px-4 py-3 text-sm font-bold text-black"
+          >
+            Keep my changes
+          </button>
+
+          <button
+            type="button"
+            onClick={autosave.useServerDraft}
+            className="rounded-xl border border-zinc-700 px-4 py-3 text-sm font-bold text-white"
+          >
+            Use latest saved version
+          </button>
+        </div>
+      )}
+
+      {(autosave.status === "error" ||
+        autosave.status === "offline") && (
+        <button
+          type="button"
+          onClick={autosave.retry}
+          className="mt-3 rounded-xl border border-[#C9A45C]/30 px-4 py-2 text-xs font-bold text-[#C9A45C]"
+        >
+          Retry synchronisation
+        </button>
+      )}
+    </div>
+  )}
+
+  <fieldset
+    disabled={
+      !autosave.ready ||
+      autosave.status === "conflict" ||
+      autosave.status === "locked" ||
+      isSubmitting
+    }
+    className="min-w-0 space-y-5 border-0 p-0"
+  >
       {/* TRAINING */}
       <section className={`${premiumCard} p-5 sm:p-6`}>
         <div className="relative z-10">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-yellow-500/30 bg-yellow-500/10 text-lg">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c9a45c]/30 bg-[#c9a45c]/10 text-lg">
               🏋️
             </div>
 
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-500">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-[#c9a45c]">
                 01 · Training
               </p>
 
@@ -404,15 +755,17 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
             </div>
           </div>
 
-          <div className="mt-5 grid gap-4 lg:grid-cols-2">
+          <div className="mt-5 grid min-w-0 grid-cols-1 gap-3">
             <RatingField
               name="training_rating"
+{...ratingProps("training_rating")}
               label="Training performance"
               description="How well did you perform across the week?"
             />
 
             <RatingField
               name="training_enjoyment"
+{...ratingProps("training_enjoyment")}
               label="Training enjoyment"
               description="How much did you enjoy your training this week?"
             />
@@ -436,7 +789,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
                   onClick={() => setHasPain(false)}
                   className={`rounded-xl border px-4 py-2.5 text-sm font-black transition ${
                     !hasPain
-                      ? "border-yellow-500 bg-yellow-500 text-black"
+                      ? "border-[#c9a45c] bg-[#c9a45c] text-black"
                       : "border-zinc-800 bg-black/50 text-zinc-400"
                   }`}
                 >
@@ -448,7 +801,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
                   onClick={() => setHasPain(true)}
                   className={`rounded-xl border px-4 py-2.5 text-sm font-black transition ${
                     hasPain
-                      ? "border-yellow-500 bg-yellow-500 text-black"
+                      ? "border-[#c9a45c] bg-[#c9a45c] text-black"
                       : "border-zinc-800 bg-black/50 text-zinc-400"
                   }`}
                 >
@@ -466,12 +819,13 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
             {hasPain && (
               <div className="mt-4">
                 <label className="space-y-2">
-                  <span className="text-xs font-black uppercase tracking-wide text-yellow-500">
+                  <span className="text-xs font-black uppercase tracking-wide text-[#c9a45c]">
                     Tell me what&apos;s going on
                   </span>
 
                   <textarea
                     name="pain_notes"
+{...textFieldProps("pain_notes")}
                     rows={3}
                     placeholder="Where is it, when do you notice it, and has it affected any exercises?"
                     className={inputClass}
@@ -488,6 +842,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 
             <textarea
               name="notes"
+{...textFieldProps("notes")}
               rows={4}
               placeholder="PBs, missed sessions, movements that felt great, anything you want Steve to know..."
               className={inputClass}
@@ -500,12 +855,12 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
       <section className={`${premiumCard} p-5 sm:p-6`}>
         <div className="relative z-10">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-yellow-500/30 bg-yellow-500/10 text-lg">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c9a45c]/30 bg-[#c9a45c]/10 text-lg">
               🌙
             </div>
 
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-500">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-[#c9a45c]">
                 02 · Recovery
               </p>
 
@@ -520,21 +875,23 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
             </div>
           </div>
 
-          <div className="mt-5 grid gap-4 lg:grid-cols-2">
+          <div className="mt-5 grid min-w-0 grid-cols-1 gap-3">
             <RatingField
               name="recovery_rating"
+{...ratingProps("recovery_rating")}
               label="Overall recovery"
               description="How recovered have you generally felt?"
             />
 
             <RatingField
               name="sleep_quality"
+{...ratingProps("sleep_quality")}
               label="Sleep quality"
               description="How good has the quality of your sleep been?"
             />
           </div>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-3">
+          <div className="mt-4 grid min-w-0 grid-cols-1 gap-3">
             <label className={`${innerPanel} block p-4`}>
               <span className="text-sm font-black text-white">
                 Average sleep
@@ -544,31 +901,35 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
                 Hours per night
               </span>
 
-              <div className="relative mt-4">
-                <input
-                  name="sleep_hours"
-                  type="number"
-                  min="0"
-                  max="24"
-                  step="0.1"
-                  placeholder="e.g. 7.5"
-                  className={`${inputClass} pr-16`}
-                />
+              <div className="mt-4 flex items-center gap-3">
+  <input
+    name="sleep_hours"
+    {...textFieldProps("sleep_hours")}
+    type="number"
+    inputMode="decimal"
+    min="0"
+    max="24"
+    step="0.1"
+    placeholder="e.g. 7.5"
+    className={`${inputClass} min-w-0 flex-1`}
+  />
 
-                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-500">
-                  HRS
-                </span>
-              </div>
+  <span className="shrink-0 text-xs font-bold text-zinc-500">
+    Hours
+  </span>
+</div>
             </label>
 
             <RatingField
               name="stress_rating"
+{...ratingProps("stress_rating")}
               label="Stress"
               description="1 = very low, 10 = extremely high"
             />
 
             <RatingField
               name="fatigue_rating"
+{...ratingProps("fatigue_rating")}
               label="Fatigue"
               description="1 = fresh, 10 = completely drained"
             />
@@ -578,8 +939,8 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 
       {/* PREVIOUS COACH FEEDBACK */}
       {previousCoachFeedback && (
-        <section className="rounded-3xl border border-yellow-500/30 bg-yellow-500/10 p-5">
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-yellow-500">
+        <section className="rounded-3xl border border-[#c9a45c]/30 bg-[#c9a45c]/10 p-5">
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-[#c9a45c]">
             Last Week&apos;s Coach Feedback
           </p>
 
@@ -599,12 +960,12 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 <section className={`${premiumCard} p-5 sm:p-6`}>
   <div className="relative z-10">
     <div className="flex items-start gap-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-yellow-500/30 bg-yellow-500/10 text-lg">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c9a45c]/30 bg-[#c9a45c]/10 text-lg">
         🍽️
       </div>
 
       <div>
-        <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-500">
+        <p className="text-xs font-black uppercase tracking-[0.2em] text-[#c9a45c]">
           03 · Nutrition
         </p>
 
@@ -622,21 +983,22 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     <div className="mt-5">
       <RatingField
         name="nutrition_rating"
+{...ratingProps("nutrition_rating")}
         label="Nutrition adherence"
         description="How well did you stick to your nutrition targets this week?"
       />
     </div>
 
     <div className="my-5 flex items-center gap-3">
-  <div className="h-px flex-1 bg-yellow-500/30" />
+  <div className="h-px flex-1 bg-[#c9a45c]/30" />
 
-  <p className="shrink-0 text-center text-[9px] font-black uppercase leading-4 tracking-[0.16em] text-yellow-500">
+  <p className="shrink-0 text-center text-[9px] font-black uppercase leading-4 tracking-[0.16em] text-[#c9a45c]">
   Enter tracked calories
   <br />
   & macros below
 </p>
 
-  <div className="h-px flex-1 bg-yellow-500/30" />
+  <div className="h-px flex-1 bg-[#c9a45c]/30" />
 </div>
 
     <div className="mt-4">
@@ -645,14 +1007,14 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     onClick={() => setDidNotTrackNutrition((current) => !current)}
     className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition ${
       didNotTrackNutrition
-        ? "border-yellow-500/50 bg-yellow-500/10"
+        ? "border-[#c9a45c]/50 bg-[#c9a45c]/10"
         : "border-zinc-800 bg-black/40 hover:border-zinc-700"
     }`}
   >
     <div
   className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-black transition ${
     didNotTrackNutrition
-      ? "border-yellow-500 bg-yellow-500 text-black"
+      ? "border-[#c9a45c] bg-[#c9a45c] text-black"
       : "border-zinc-700 bg-zinc-950"
   }`}
 >
@@ -662,7 +1024,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 <div>
   <p
     className={`text-sm font-bold leading-5 transition ${
-      didNotTrackNutrition ? "text-yellow-500" : "text-zinc-500"
+      didNotTrackNutrition ? "text-[#c9a45c]" : "text-zinc-500"
     }`}
   >
         I didn&apos;t track my nutrition this week because I like to make
@@ -824,10 +1186,10 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
       ))}
     </div>
 
-    <div className="mt-4 rounded-2xl border border-yellow-500/20 bg-yellow-500/[0.06] p-4">
+    <div className="mt-4 rounded-2xl border border-[#c9a45c]/20 bg-[#c9a45c]/[0.06] p-4">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-yellow-500">
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-[#c9a45c]">
             Weekly Averages
           </p>
 
@@ -894,12 +1256,12 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 <section className={`${premiumCard} p-5 sm:p-6`}>
   <div className="relative z-10">
     <div className="flex items-start gap-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-yellow-500/30 bg-yellow-500/10 text-lg">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c9a45c]/30 bg-[#c9a45c]/10 text-lg">
         ⚖️
       </div>
 
       <div>
-        <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-500">
+        <p className="text-xs font-black uppercase tracking-[0.2em] text-[#c9a45c]">
           04 · Body & Activity
         </p>
 
@@ -1015,8 +1377,8 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
       ))}
     </div>
 
-    <div className="mt-4 rounded-2xl border border-yellow-500/20 bg-yellow-500/[0.06] p-4">
-      <p className="text-xs font-black uppercase tracking-[0.16em] text-yellow-500">
+    <div className="mt-4 rounded-2xl border border-[#c9a45c]/20 bg-[#c9a45c]/[0.06] p-4">
+      <p className="text-xs font-black uppercase tracking-[0.16em] text-[#c9a45c]">
         Weekly Summary
       </p>
 
@@ -1075,12 +1437,12 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 <section className={`${premiumCard} p-5 sm:p-6`}>
   <div className="relative z-10">
     <div className="flex items-start gap-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-yellow-500/30 bg-yellow-500/10 text-lg">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c9a45c]/30 bg-[#c9a45c]/10 text-lg">
         📸
       </div>
 
       <div>
-        <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-500">
+        <p className="text-xs font-black uppercase tracking-[0.2em] text-[#c9a45c]">
           05 · Progress Photos
         </p>
 
@@ -1089,8 +1451,13 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         </h2>
 
         <p className="mt-1 text-sm leading-5 text-zinc-500">
-          Optional, but useful for tracking physical changes over time.
-        </p>
+  Optional, but useful for tracking physical changes over time.
+</p>
+
+<p className="mt-2 text-xs font-medium leading-5 text-[#C9A45C]">
+  Progress photos are not autosaved. Please add your photos
+  just before submitting your weekly check-in.
+</p>
       </div>
     </div>
 
@@ -1100,7 +1467,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         onClick={() => setHasProgressPhotos(false)}
         className={`rounded-xl border px-4 py-3 text-sm font-black transition ${
           !hasProgressPhotos
-            ? "border-yellow-500 bg-yellow-500 text-black"
+            ? "border-[#c9a45c] bg-[#c9a45c] text-black"
             : "border-zinc-800 bg-black/50 text-zinc-400"
         }`}
       >
@@ -1112,7 +1479,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         onClick={() => setHasProgressPhotos(true)}
         className={`rounded-xl border px-4 py-3 text-sm font-black transition ${
           hasProgressPhotos
-            ? "border-yellow-500 bg-yellow-500 text-black"
+            ? "border-[#c9a45c] bg-[#c9a45c] text-black"
             : "border-zinc-800 bg-black/50 text-zinc-400"
         }`}
       >
@@ -1163,7 +1530,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
   className="object-cover"
 />
 
-                <div className="absolute left-3 top-3 rounded-full border border-yellow-500/30 bg-black/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-yellow-500 backdrop-blur">
+                <div className="absolute left-3 top-3 rounded-full border border-[#c9a45c]/30 bg-black/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-[#c9a45c] backdrop-blur">
                   {photo.label}
                 </div>
               </div>
@@ -1181,7 +1548,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
                   </div>
 
                   <div className="flex shrink-0 gap-2">
-                    <label className="cursor-pointer rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs font-black text-yellow-500 transition hover:bg-yellow-500/20">
+                    <label className="cursor-pointer rounded-xl border border-[#c9a45c]/30 bg-[#c9a45c]/10 px-3 py-2 text-xs font-black text-[#c9a45c] transition hover:bg-[#c9a45c]/20">
                       Replace
 
                       <input
@@ -1222,7 +1589,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
                   </p>
                 </div>
 
-                <div className="shrink-0 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs font-black text-yellow-500">
+                <div className="shrink-0 rounded-xl border border-[#c9a45c]/30 bg-[#c9a45c]/10 px-3 py-2 text-xs font-black text-[#c9a45c]">
                   + Add photo
                 </div>
               </div>
@@ -1253,12 +1620,12 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 <section className={`${premiumCard} p-5 sm:p-6`}>
   <div className="relative z-10">
     <div className="flex items-start gap-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-yellow-500/30 bg-yellow-500/10 text-lg">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c9a45c]/30 bg-[#c9a45c]/10 text-lg">
         💭
       </div>
 
       <div>
-        <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-500">
+        <p className="text-xs font-black uppercase tracking-[0.2em] text-[#c9a45c]">
           06 · Weekly Reflection
         </p>
 
@@ -1284,6 +1651,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 
         <textarea
           name="weekly_win"
+{...textFieldProps("weekly_win")}
           rows={3}
           placeholder="Tell me about the wins..."
           className={`${inputClass} mt-4 resize-none`}
@@ -1301,6 +1669,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 
         <textarea
           name="weekly_challenge"
+{...textFieldProps("weekly_challenge")}
           rows={3}
           placeholder="What got in the way?"
           className={`${inputClass} mt-4 resize-none`}
@@ -1318,6 +1687,7 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 
         <textarea
           name="support_needed"
+{...textFieldProps("support_needed")}
           rows={3}
           placeholder="Anything I can help with?"
           className={`${inputClass} mt-4 resize-none`}
@@ -1335,13 +1705,110 @@ async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
   </div>
 )}
 
-      <button
+      <div className={`${innerPanel} space-y-3 p-4`}>
+  <p className="text-center text-sm font-bold text-[#C9A45C]">
+    {autosave.submissionOpen
+      ? "Submission window is open"
+      : "Submission opens Friday"}
+  </p>
+
+  <p className="text-center text-xs leading-5 text-zinc-400">
+    {autosave.submissionOpen
+      ? "Once submitted, your check-in will be sent to Steve for review."
+      : "Continue completing your check-in throughout the week. Your entries are saved automatically."}
+  </p>
+
+  <button
   type="submit"
-  disabled={isSubmitting}
-  className="w-full rounded-2xl bg-yellow-500 px-5 py-4 text-sm font-black text-black transition hover:bg-yellow-400 disabled:cursor-not-allowed disabled:opacity-60"
+  disabled={
+    isSubmitting ||
+    !autosave.ready ||
+    !autosave.submissionOpen ||
+    !autosave.isSynced
+  }
+  className="w-full rounded-2xl bg-[#C9A45C] px-5 py-4 text-sm font-black text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
 >
-  {isSubmitting ? "Submitting Check-In..." : "Submit Check-In →"}
+  {isSubmitting
+    ? "Submitting Check-In..."
+    : !autosave.submissionOpen
+    ? "Submission opens Friday"
+    : !autosave.isSynced
+    ? "Waiting for saved changes"
+    : "Submit Check-In →"}
 </button>
+</div>
+  </fieldset>
+
+      {showAutosaveToast && (
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-28 z-[60] flex justify-center px-4"
+    >
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className={`flex max-w-full items-center gap-2.5 rounded-full border bg-black/95 px-4 py-2.5 shadow-xl backdrop-blur-md ${
+          autosave.status === "error"
+            ? "border-red-400/50 text-red-400"
+            : autosave.status === "offline" ||
+              autosave.status === "conflict" ||
+              autosave.status === "locked"
+            ? "border-amber-400/50 text-amber-400"
+            : "border-[#C9A45C]/50 text-[#C9A45C]"
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`h-2 w-2 shrink-0 rounded-full bg-current ${
+            autosave.status === "saving" ||
+            autosave.status === "pending" ||
+            isSubmitting
+              ? "animate-pulse"
+              : ""
+          }`}
+        />
+
+        <span className="text-center text-xs font-semibold tracking-wide">
+          {isSubmitting
+            ? "Submitting check-in..."
+            : autosave.status === "conflict"
+            ? "Draft conflict"
+            : autosave.status === "locked"
+            ? "Check-in locked"
+            : autosave.status === "error"
+            ? "Unable to save"
+            : autosave.status === "offline"
+            ? autosave.localBackupAvailable
+              ? "Offline · Backed up on device"
+              : "Offline · Backup unavailable"
+            : autosave.status === "saving" ||
+              autosave.status === "pending"
+            ? "Saving changes..."
+            : "All changes saved"}
+        </span>
+
+        {(autosave.status === "conflict" ||
+          autosave.status === "error" ||
+          autosave.status === "offline" ||
+          autosave.status === "locked") && (
+          <button
+            type="button"
+            onClick={() =>
+              document
+                .getElementById("check-in-autosave-status")
+                ?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "center",
+                })
+            }
+            className="pointer-events-auto shrink-0 border-l border-current pl-2.5 text-xs font-bold"
+          >
+            Details ↑
+          </button>
+        )}
+      </div>
+    </div>
+  )}
     </form>
   )
 }

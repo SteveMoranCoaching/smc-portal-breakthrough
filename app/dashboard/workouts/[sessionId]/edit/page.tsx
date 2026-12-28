@@ -1,4 +1,4 @@
-    import { notFound, redirect } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { createSupabaseServerClient } from "@/lib/supabaseServer"
 import WorkoutSessionForm from "@/components/WorkoutSessionForm"
 
@@ -29,16 +29,64 @@ export default async function WorkoutSessionPage({
 
   const programmeId = session.programme_id
 
-  const { data: previousLogs } = await supabase
-    .from("workout_logs")
-    .select("*")
-    .eq("user_id", user.id)
-    .neq("session_id", sessionId)
-    .order("created_at", { ascending: false })
+  const [
+    existingLogsResult,
+    previousLogsResult,
+    completionResult,
+    exerciseDemosResult,
+    videosResult,
+  ] = await Promise.all([
+    supabase
+      .from("workout_logs")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("programme_id", programmeId)
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: true }),
 
-  const { data: exerciseDemos } = await supabase
-    .from("exercise_demos")
-    .select("*")
+    supabase
+      .from("workout_logs")
+      .select("*")
+      .eq("user_id", user.id)
+      .neq("session_id", sessionId)
+      .order("created_at", { ascending: false }),
+
+    supabase
+      .from("session_completions")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("programme_id", programmeId)
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+
+    supabase
+      .from("exercise_demo_videos")
+      .select("*"),
+
+    supabase
+      .from("exercise_videos")
+      .select("id, exercise_name, exercise_index, video_path")
+      .eq("user_id", user.id)
+      .eq("programme_id", programmeId)
+      .eq("session_id", sessionId),
+  ])
+
+  if (
+    existingLogsResult.error ||
+    completionResult.error ||
+    videosResult.error
+  ) {
+    throw new Error("Unable to load saved workout data.")
+  }
+
+  const existingLogs = existingLogsResult.data || []
+  const existingCompletion = completionResult.data
+
+  if (!existingCompletion?.completed || !existingLogs.length) {
+    redirect(`/dashboard/workouts/${sessionId}/completed`)
+  }
 
   return (
     <main className="min-h-screen bg-black px-3 py-4 pb-28 text-white">
@@ -47,8 +95,12 @@ export default async function WorkoutSessionPage({
           session={session}
           programmeId={programmeId}
           userId={user.id}
-          previousLogs={previousLogs || []}
-          exerciseDemos={exerciseDemos || []}
+          previousLogs={previousLogsResult.data || []}
+          exerciseDemos={exerciseDemosResult.data || []}
+          existingLogs={existingLogs}
+          existingCompletion={existingCompletion}
+          existingVideos={videosResult.data || []}
+          isEditMode={true}
         />
       </div>
     </main>

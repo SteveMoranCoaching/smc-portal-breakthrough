@@ -1,5 +1,6 @@
 import SMCLogo from "@/components/brand/SMCLogo"
 import SMCNavIcon from "@/components/ui/SMCNavIcon"
+import NotificationBell from "@/components/notifications/NotificationBell"
 
 import SMCCoachNavItem, {
   type CoachNavItem,
@@ -29,6 +30,11 @@ export default function CoachDesktopNav({
           <p className="mt-2 text-[10px] font-medium uppercase tracking-[0.2em] text-smc-muted">
             Coach Portal
           </p>
+        </div>
+
+                {/* Notifications */}
+        <div className="mb-3 shrink-0">
+          <NotificationBell expanded />
         </div>
 
         {/* Navigation */}

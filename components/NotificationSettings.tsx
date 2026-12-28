@@ -44,7 +44,22 @@ const communityPreferences: PreferenceItem[] = [
   },
 ]
 
-export default function NotificationSettings() {
+const coachingPreferences: PreferenceItem[] = [
+  {
+    key: "checkin_reminders",
+    title: "Weekly check-in reminders",
+    description:
+      "Receive a reminder when your submission window opens on Friday, and on Sunday if you haven't submitted your weekly check-in.",
+  },
+]
+
+type NotificationSettingsProps = {
+  showCoachingPreferences?: boolean
+}
+
+export default function NotificationSettings({
+  showCoachingPreferences = false,
+}: NotificationSettingsProps) {
   const [preferences, setPreferences] =
     useState<NotificationPreferences | null>(
       null
@@ -204,7 +219,7 @@ export default function NotificationSettings() {
           </p>
         </div>
 
-        <button
+                <button
           type="button"
           role="switch"
           aria-checked={enabled}
@@ -217,6 +232,11 @@ export default function NotificationSettings() {
             relative h-7 w-12 shrink-0
             rounded-full transition-colors
             duration-200 disabled:opacity-40
+            focus-visible:outline-none
+            focus-visible:ring-2
+            focus-visible:ring-smc-gold
+            focus-visible:ring-offset-2
+            focus-visible:ring-offset-black
             ${
               enabled
                 ? "bg-smc-gold"
@@ -228,13 +248,13 @@ export default function NotificationSettings() {
             className={`
               absolute left-1 top-1
               h-5 w-5 rounded-full
-              bg-white shadow-sm
-              transition-transform
+              shadow-sm
+              transition-all
               duration-200
               ${
                 enabled
-                  ? "translate-x-5"
-                  : "translate-x-0"
+                  ? "translate-x-5 bg-black"
+                  : "translate-x-0 bg-white"
               }
             `}
           />
@@ -331,6 +351,27 @@ export default function NotificationSettings() {
               )}
             </div>
           </section>
+
+                    {showCoachingPreferences && (
+            <section className="space-y-3">
+              <h2 className="
+                text-[10px] font-semibold uppercase
+                tracking-[0.2em] text-smc-gold
+              ">
+                Coaching
+              </h2>
+
+              <div className="
+                divide-y divide-smc-border
+                rounded-2xl border border-smc-border
+                bg-smc-panel
+              ">
+                {coachingPreferences.map(
+                  renderPreference
+                )}
+              </div>
+            </section>
+          )}
 
           <section className="space-y-3">
             <h2 className="

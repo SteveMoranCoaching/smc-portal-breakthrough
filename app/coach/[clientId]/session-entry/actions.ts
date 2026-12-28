@@ -2,8 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
-import { createSupabaseAdminClient } from "@/lib/supabaseAdmin"
-import { requireCoach } from "@/lib/authGuards"
+import { requireAssignedClient } from "@/lib/coach/requireAssignedClient"
 import { checkForPBs } from "@/lib/pbs"
 import { isMainExercise } from "@/lib/exerciseSections"
 
@@ -65,22 +64,8 @@ export async function addCoachSession(
     )
   }
 
-  const { user } = await requireCoach()
-  const admin = createSupabaseAdminClient()
-
-  const { data: client, error: clientError } = await admin
-    .from("clients")
-    .select("id, user_id")
-    .eq("id", clientId)
-    .single()
-
-  if (clientError || !client?.user_id) {
-    redirect(
-      `/coach/${clientId}?coachSessionError=${encodeURIComponent(
-        clientError?.message || "Client user_id not found"
-      )}`
-    )
-  }
+  const { user, client, admin } =
+  await requireAssignedClient(clientId)
 
   let entries: ExerciseEntry[] = []
 
@@ -204,15 +189,27 @@ const detectedPBs = checkForPBs(
   historicalLogsByExercise
 )
 
+    const { data: currentLogs, error: currentLogsError } = await admin
+    .from("workout_logs")
+    .select("id, exercise_name")
+    .eq("user_id", client.user_id)
+    .eq("programme_id", programmeId)
+    .eq("session_id", sessionId)
+
+  if (currentLogsError) {
+    redirect(
+      `/coach/${clientId}?coachSessionError=${encodeURIComponent(
+        currentLogsError.message
+      )}`
+    )
+  }
+
   for (const entry of cleanEntries) {
-    const { data: existingLog } = await admin
-      .from("workout_logs")
-      .select("id")
-      .eq("user_id", client.user_id)
-      .eq("programme_id", programmeId)
-      .eq("session_id", sessionId)
-      .eq("exercise_name", entry.exerciseName)
-      .maybeSingle()
+    const existingLog = (currentLogs || []).find(
+      (log) =>
+        String(log.exercise_name || "").toLowerCase().trim() ===
+        String(entry.exerciseName).toLowerCase().trim()
+    )
 
     const payload = {
       user_id: client.user_id,
@@ -230,8 +227,22 @@ const detectedPBs = checkForPBs(
       source: "coach_session",
     }
 
-    const { error: logError } = existingLog?.id
-      ? await admin.from("workout_logs").update(payload).eq("id", existingLog.id)
+        const { error: logError } = existingLog?.id
+      ? await admin
+          .from("workout_logs")
+          .update({
+            sets_completed: entry.sets,
+            notes: entry.notes || null,
+            reviewed: true,
+            manual_entry: true,
+            submitted_by: "coach",
+            coach_id: user.id,
+            source: "coach_session",
+          })
+          .eq("id", existingLog.id)
+          .eq("user_id", client.user_id)
+          .eq("programme_id", programmeId)
+          .eq("session_id", sessionId)
       : await admin.from("workout_logs").insert(payload)
 
     if (logError) {
@@ -246,13 +257,24 @@ const detectedPBs = checkForPBs(
   const sessionRating = sessionRatingRaw ? Number(sessionRatingRaw) : null
   const durationMinutes = durationMinutesRaw ? Number(durationMinutesRaw) : null
 
-  const { data: existingCompletion } = await admin
+    const {
+    data: existingCompletion,
+    error: completionLookupError,
+  } = await admin
     .from("session_completions")
     .select("id")
     .eq("user_id", client.user_id)
     .eq("programme_id", programmeId)
     .eq("session_id", sessionId)
     .maybeSingle()
+
+  if (completionLookupError) {
+    redirect(
+      `/coach/${clientId}?coachSessionError=${encodeURIComponent(
+        completionLookupError.message
+      )}`
+    )
+  }
 
   const completionPayload = {
     user_id: client.user_id,
@@ -268,11 +290,14 @@ const detectedPBs = checkForPBs(
     source: "coach_session",
   }
 
-  const { error: completionError } = existingCompletion?.id
+    const { error: completionError } = existingCompletion?.id
     ? await admin
         .from("session_completions")
         .update(completionPayload)
         .eq("id", existingCompletion.id)
+        .eq("user_id", client.user_id)
+        .eq("programme_id", programmeId)
+        .eq("session_id", sessionId)
     : await admin.from("session_completions").insert(completionPayload)
 
   if (completionError) {

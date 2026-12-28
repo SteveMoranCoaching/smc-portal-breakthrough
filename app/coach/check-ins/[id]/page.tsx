@@ -2,6 +2,7 @@ import Link from "next/link"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { createSupabaseServerClient } from "@/lib/supabaseServer"
+import { saveCoachingFeedback } from "@/lib/saveCoachingFeedback"
 
 export const dynamic = "force-dynamic"
 
@@ -22,26 +23,45 @@ async function saveCoachFeedback(formData: FormData) {
   "use server"
 
   const id = String(formData.get("id") || "")
-  const coach_feedback = String(formData.get("coach_feedback") || "").trim()
+  const coach_feedback = String(
+    formData.get("coach_feedback") || ""
+  ).trim()
 
   if (!id) return
 
-  const supabase = await createSupabaseServerClient()
+  let feedbackError: string | null = null
 
-  const { error } = await supabase
-    .from("check_ins")
-    .update({
-  coach_feedback,
-  reviewed: true,
-  feedback_seen: false,
-})
-    .eq("id", id)
+  try {
+    const result = await saveCoachingFeedback([
+      {
+        kind: "checkin",
+        id,
+        feedback: coach_feedback,
+        markReviewed: true,
+      },
+    ])
 
-  if (error) {
-    redirect(`/coach/check-ins/${id}?error=${encodeURIComponent(error.message)}`)
+    if (!result.success) {
+      feedbackError =
+        result.error || "Feedback update failed."
+    }
+  } catch (error) {
+    console.error("Check-in feedback save failed:", error)
+    feedbackError = "Feedback update failed."
+  }
+
+  if (feedbackError) {
+    redirect(
+      `/coach/check-ins/${id}?error=${encodeURIComponent(
+        feedbackError
+      )}`
+    )
   }
 
   revalidatePath("/coach")
+  revalidatePath("/coach/review")
+  revalidatePath("/dashboard")
+  revalidatePath("/dashboard/check-ins")
   revalidatePath(`/coach/check-ins/${id}`)
 
   redirect(`/coach/check-ins/${id}?saved=true`)

@@ -4,11 +4,12 @@ import { redirect } from "next/navigation"
 import { createSupabaseServerClient } from "@/lib/supabaseServer"
 import PrefetchSession from "@/components/PrefetchSession"
 import MomentumCard from "@/components/MomentumCard"
-import WeeklySummaryCard from "@/components/WeeklySummaryCard"
 import ClosestAchievementsCard from "@/components/ClosestAchievementsCard"
 import { calculateAchievementProgress } from "@/lib/achievementProgress"
 import SMCNavIcon from "@/components/ui/SMCNavIcon"
 import DashboardCalendarPreview from "@/components/DashboardCalendarPreview"
+import NotificationBell from "@/components/notifications/NotificationBell"
+import { getCheckInWeek } from "@/lib/checkInWeek"
 
 export const dynamic = "force-dynamic"
 
@@ -236,12 +237,6 @@ function formatTimestamp(dateString: string) {
     day: "2-digit",
     month: "short",
   })
-}
-
-function isCheckInWindowOpen() {
-  const day = new Date().getDay()
-
-  return day === 5 || day === 6 || day === 0
 }
 
 function formatPBType(type: string) {
@@ -476,7 +471,9 @@ export default async function Dashboard() {
   }
 
   const startOfWeek = getStartOfWeek()
-  const endOfWeek = getEndOfWeek()
+const endOfWeek = getEndOfWeek()
+
+const checkInWeek = getCheckInWeek()
 
   const { data: client } = await supabase
     .from("clients")
@@ -530,20 +527,46 @@ export default async function Dashboard() {
   const { data: latestPBs } = await supabase
     .from("exercise_pbs")
     .select(
-      "id, exercise_name, pb_type, weight, reps, estimated_1rm, previous_best, created_at, approved_at"
+      "id, exercise_name, pb_type, weight, reps, estimated_1rm, previous_best, created_at"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(20)
 
-  const { data: thisWeeksCheckIns } = await supabase
+  const [
+  {
+    data: thisWeeksCheckIns,
+    error: weeklyCheckInError,
+  },
+  {
+    data: weeklyCheckInDraft,
+    error: weeklyDraftError,
+  },
+] = await Promise.all([
+  supabase
     .from("check_ins")
     .select("id, created_at, reviewed")
     .eq("user_id", user.id)
-    .gte("created_at", startOfWeek)
-    .lt("created_at", endOfWeek)
+    .gte("created_at", checkInWeek.weekStart)
+    .lt("created_at", checkInWeek.weekEnd)
     .order("created_at", { ascending: false })
-    .limit(1)
+    .limit(1),
+
+  supabase
+    .from("check_in_drafts")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("week_start", checkInWeek.weekKey)
+    .maybeSingle(),
+])
+
+if (weeklyCheckInError || weeklyDraftError) {
+  console.error(
+    "Dashboard weekly check-in lookup failed:",
+    weeklyCheckInError?.code,
+    weeklyDraftError?.code
+  )
+}
 
     const { data: allCheckIns } = await supabase
   .from("check_ins")
@@ -683,9 +706,49 @@ const nextWorkout =
   const unreadFeedbackCount =
     unreadLogFeedbackIds.length + unreadVideoFeedbackIds.length
 
-  const hasCheckedInThisWeek = Boolean(thisWeeksCheckIns?.[0])
-const checkInWindowOpen = isCheckInWindowOpen()
-const checkInDue = checkInWindowOpen && !hasCheckedInThisWeek
+  const submittedWeeklyCheckIn =
+  thisWeeksCheckIns?.[0] ?? null
+
+const hasCheckedInThisWeek =
+  Boolean(submittedWeeklyCheckIn)
+
+const hasWeeklyCheckInDraft =
+  Boolean(weeklyCheckInDraft)
+
+const checkInStatusUnavailable =
+  Boolean(weeklyCheckInError || weeklyDraftError)
+
+const checkInWindowOpen =
+  checkInWeek.submissionOpen
+
+const checkInDue =
+  !checkInStatusUnavailable &&
+  checkInWindowOpen &&
+  !hasCheckedInThisWeek
+
+const checkInCardStatus =
+  checkInStatusUnavailable
+    ? "Open your check-in to view its current status"
+    : hasCheckedInThisWeek
+      ? submittedWeeklyCheckIn?.reviewed
+        ? "Reviewed by your coach"
+        : "Awaiting coach review"
+      : checkInWindowOpen
+        ? "Submission window is open"
+        : "Submission opens Friday"
+
+const checkInCardButton =
+  checkInStatusUnavailable
+    ? "Open Weekly Check-In"
+    : hasCheckedInThisWeek
+      ? submittedWeeklyCheckIn?.reviewed
+        ? "View Reviewed Check-In"
+        : "View Submitted Check-In"
+      : checkInWindowOpen
+        ? "Complete & Submit Check-In"
+        : hasWeeklyCheckInDraft
+          ? "Continue Weekly Check-In"
+          : "Start Weekly Check-In"
   const latestPB: any = latestPBs?.[0] || null
 
   const unlockedCodes =
@@ -775,238 +838,229 @@ const closestAchievements = achievementProgress
   .sort((a, b) => b.progress - a.progress)
   .slice(0, 3)
 
-  const primaryAction = unreadFeedbackCount
-    ? "feedback"
-    : checkInDue
-      ? "check-in"
-      : nextWorkout
-        ? "workout"
-        : "programme"
+    const compactCheckInStatus =
+    checkInStatusUnavailable
+      ? "View your current check-in status"
+      : hasCheckedInThisWeek
+        ? submittedWeeklyCheckIn?.reviewed
+          ? "Reviewed by your coach"
+          : "Submitted · Awaiting coach review"
+        : checkInWindowOpen
+          ? "Submission window is open"
+          : hasWeeklyCheckInDraft
+            ? "Draft saved · Submission opens Friday"
+            : "Submission opens Friday"
 
-  const dashboardStats = [
-    {
-      label: "Workouts",
-      value: `${completedCount}/${totalCount || 0}`,
-      sub:
-        totalCount > 0
-          ? `${progressPercent}% programme progress`
-          : "Waiting for programme",
-      icon: "check" as const,
-      href: "/dashboard/workouts",
-      priority: totalCount > 0 ? 2 : 8,
-    },
-    {
-      label: "Latest PB",
-      value: latestPB ? `${latestPB.weight}kg` : "—",
-      sub: latestPB
-        ? `${latestPB.exercise_name} · ${formatPBType(latestPB.pb_type)}`
-        : "No PB logged yet",
-      icon: "trophy" as const,
-      href: "/dashboard/pbs",
-      priority: latestPB ? 1 : 7,
-    },
-    {
-  label: "Streak",
-  value: adherenceStreak > 0 ? `${adherenceStreak}` : "-",
-  sub: adherenceStreak > 0 ? "Current streak" : "New streak building",
-  icon: "flame" as const,
-  href: "#streak",
-  priority: adherenceStreak > 0 ? 3 : 9,
-},
-    {
-      label: "Check-In",
-      value: checkInDue ? "Due" : "Done",
-      sub: checkInDue ? "Submit this week" : "This week submitted",
-      icon: "clipboard" as const,
-      href: "/dashboard/check-ins",
-      priority: checkInDue ? 0 : 6,
-    },
-  ].sort((a, b) => a.priority - b.priority)
+  return (
+    <div className="smc-competition flex flex-col gap-3">
 
-    return (
-    <div className="smc-competition flex flex-col gap-4">
+      {/* ATHLETE HEADER */}
 
-      <section className="rounded-smc-lg border border-smc-border bg-smc-panel p-4 sm:p-5">
+      <section className="rounded-smc-lg border border-smc-border bg-smc-panel p-3 sm:p-4">
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-center gap-3">
+          <SMCLogo size={48} decorative />
 
-          <div className="flex min-w-0 items-center gap-3">
-            <SMCLogo size={58} decorative />
+          <div className="min-w-0">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-smc-gold">
+              Steve Moran Coaching
+            </p>
 
-            <div className="min-w-0">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-smc-gold">
-                Steve Moran Coaching
-              </p>
-
-              <p className="mt-1 text-base font-semibold text-smc-text">
-                Athlete Portal
-              </p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-
-            <Link
-              href="#streak"
-              aria-label="View adherence streak"
-              className={`relative flex h-10 w-10 items-center justify-center rounded-smc-md border transition ${
-                adherenceStreak > 0
-                  ? "border-smc-gold/30 bg-smc-gold/10 text-smc-gold"
-                  : "border-smc-border bg-smc-card text-smc-muted"
-              }`}
-            >
-              <Icon type="flame" className="h-5 w-5" />
-
-              {adherenceStreak > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-smc-gold px-1 text-[10px] font-bold text-black">
-                  {adherenceStreak}
-                </span>
-              )}
-            </Link>
-
-            <Link
-              href="/dashboard/pbs"
-              aria-label="Open PBs"
-              className="flex h-10 w-10 items-center justify-center rounded-smc-md border border-smc-border bg-smc-card text-smc-gold transition hover:border-smc-gold/30"
-            >
-              <Icon type="trophy" className="h-5 w-5" />
-            </Link>
-
-            <Link
-              href="/dashboard/profile"
-              aria-label="Open profile and settings"
-              className="flex h-10 w-10 items-center justify-center rounded-smc-md border border-smc-border bg-smc-card text-smc-gold transition hover:border-smc-gold/30"
-            >
-              <SMCNavIcon name="settings" size={20} />
-            </Link>
-
-
+            <p className="mt-1 text-base font-semibold text-smc-text">
+              Athlete Portal
+            </p>
           </div>
         </div>
 
-        <div className="mt-5 border-t border-smc-border pt-5">
+        <div className="mt-2 flex items-center justify-between gap-3 border-t border-smc-border pt-2">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-smc-muted">
+              Welcome back,
+            </p>
 
-          <p className="text-sm font-medium text-smc-muted">
-            Welcome back,
-          </p>
-
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-smc-text sm:text-3xl">
-            {client?.name || "Athlete"}
-          </h1>
-
-          <p className="mt-2 text-sm leading-6 text-smc-muted">
-            {unreadFeedbackCount > 0
-              ? "Steve has fresh feedback waiting for you."
-              : checkInDue
-                ? "Your weekly check-in is ready when you are."
-                : progressPercent === 100 && totalCount > 0
-                  ? "Programme complete. Strong work."
-                  : sessionsLeft > 0
-                    ? progressMessage
-                    : "Here’s what needs doing next."}
-          </p>
+            <h1 className="mt-0.5 break-words text-xl font-bold tracking-tight text-smc-text sm:text-2xl">
+              {client?.name || "Athlete"}
+            </h1>
+          </div>
 
           <form
             action="/auth/sign-out"
             method="post"
-            className="mt-3 flex justify-end"
+            className="shrink-0"
           >
             <button
               type="submit"
-              className="rounded-smc-sm px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-smc-muted transition hover:text-smc-gold"
+              aria-label="Log out"
+              title="Log out"
+              className="flex h-10 w-10 items-center justify-center rounded-smc-md text-smc-muted transition hover:bg-white/5 hover:text-smc-gold"
             >
-              Log Out
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5 fill-none stroke-current stroke-2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M10 17l5-5-5-5" />
+                <path d="M15 12H3" />
+                <path d="M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5" />
+              </svg>
             </button>
           </form>
+        </div>
+
+        {/* QUICK ACCESS */}
+
+        <div className="mt-2 grid grid-cols-4 gap-2">
+
+          <Link
+            href="#streak"
+            aria-label="View adherence streak"
+            className={`relative flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-smc-md border transition ${
+              adherenceStreak > 0
+                ? "border-smc-gold/30 bg-smc-gold/10 text-smc-gold"
+                : "border-smc-border bg-smc-card text-smc-muted"
+            }`}
+          >
+            <Icon type="flame" className="h-5 w-5" />
+
+            <span className="text-[10px] font-medium text-smc-muted">
+              Streak
+            </span>
+
+            {adherenceStreak > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-smc-gold px-1 text-[10px] font-bold text-black">
+                {adherenceStreak}
+              </span>
+            )}
+          </Link>
+
+          <Link
+            href="/dashboard/history/feedback"
+            aria-label={`Coach feedback, ${unreadFeedbackCount} unread items`}
+            className={`relative flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-smc-md border text-smc-gold transition ${
+              unreadFeedbackCount > 0
+                ? "border-smc-gold/30 bg-smc-gold/10"
+                : "border-smc-border bg-smc-card"
+            }`}
+          >
+            <Icon type="chat" className="h-5 w-5" />
+
+            <span className="text-[10px] font-medium text-smc-muted">
+              Feedback
+            </span>
+
+            {unreadFeedbackCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-smc-gold px-1 text-[10px] font-bold text-black">
+                {unreadFeedbackCount > 99
+                  ? "99+"
+                  : unreadFeedbackCount}
+              </span>
+            )}
+          </Link>
+
+          <Link
+            href="/dashboard/profile"
+            aria-label="Open profile and settings"
+            className="flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-smc-md border border-smc-border bg-smc-card text-smc-gold transition hover:border-smc-gold/30"
+          >
+            <SMCNavIcon name="settings" size={20} />
+
+            <span className="text-[10px] font-medium text-smc-muted">
+              Settings
+            </span>
+          </Link>
+
+          <NotificationBell tile />
 
         </div>
 
+        {/* COMPACT WEEKLY CHECK-IN */}
+
+        <Link
+  href="/dashboard/check-ins"
+  className="mx-auto mt-2 flex min-h-[46px] w-[calc(75%_+_2px)] items-center gap-2 rounded-smc-md border border-smc-gold/70 bg-smc-gold/[0.025] px-2.5 py-2 text-smc-gold transition hover:border-smc-gold hover:bg-smc-gold/[0.08] active:scale-[0.99]"
+>
+  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-smc-gold/10">
+    <Icon
+      type={hasCheckedInThisWeek ? "check" : "clipboard"}
+      className="h-4 w-4"
+    />
+  </span>
+
+  <div className="min-w-0 flex-1">
+    <p className="text-xs font-bold leading-tight">
+      {checkInCardButton}
+    </p>
+
+    <p className="mt-0.5 text-[10px] font-medium leading-tight text-smc-muted">
+      {compactCheckInStatus}
+    </p>
+  </div>
+
+  <span
+    aria-hidden="true"
+    className="shrink-0 text-base"
+  >
+    →
+  </span>
+</Link>
+
       </section>
 
-      <section className={`${glassCard} mt-0.5 p-3`}>
+      {/* NEXT WORKOUT */}
+
+<section className={`${glassCard} p-3 sm:p-4`}>
+
         <div
           className="pointer-events-none absolute inset-y-0 right-0 w-[64%] bg-cover bg-center opacity-55"
           style={{
-            backgroundImage: "url('/images/dashboard-plates.jpeg')",
+            backgroundImage:
+              "url('/images/dashboard-plates.jpeg')",
           }}
         />
 
-
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070707] via-[#070707]/70 to-[#070707]/15" />
+
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050505] via-transparent to-transparent" />
 
         <div className="relative z-10">
-          {primaryAction === "feedback" && (
+
+          {nextWorkout && currentProgramme ? (
             <>
-              <div className="flex items-center gap-2.5">
-                <IconBubble type="chat" />
-                <p className={labelStyle}>Priority</p>
-              </div>
+              <div className="flex items-center justify-between gap-3">
+  <div className="flex min-w-0 items-center gap-2">
+    <Icon
+      type="plus"
+      className="h-4 w-4 shrink-0 text-smc-gold"
+    />
 
-              <h2 className="mt-2 text-[1.18rem] font-black tracking-[-0.04em] text-smc-text">
-                New Coach Feedback
-              </h2>
+    <p className={labelStyle}>
+      Next Workout
+    </p>
+  </div>
 
-              <p className="mt-1 text-[12px] leading-5 text-smc-muted">
-                {unreadFeedbackCount} new feedback item
-                {unreadFeedbackCount === 1 ? "" : "s"} waiting.
-              </p>
+  <span className="shrink-0 rounded-full border border-white/[0.08] bg-black/40 px-2 py-1 text-[10px] text-smc-muted">
+    {nextWorkout.exercises?.length || 0}
+    {" "}
+    {nextWorkout.exercises?.length === 1
+      ? "exercise"
+      : "exercises"}
+  </span>
+</div>
 
-              <Link
-  href="/dashboard/history/feedback"
-                className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-[1.15rem] bg-smc-gold px-5 text-center text-sm font-black text-black shadow-[0_0_24px_rgba(201,164,92,0.2)] transition active:scale-[0.99]"
-              >
-                View Feedback <span className="ml-3 text-lg">→</span>
-              </Link>
-            </>
-          )}
+<h2 className="mt-1.5 text-center text-base font-black leading-tight tracking-tight text-smc-text">
+  {nextWorkout.title ||
+    `Week ${nextWorkout.week_number || 1} · ${nextWorkout.day}`}
+</h2>
 
-          {primaryAction === "check-in" && (
-            <>
-              <div className="flex items-center gap-2.5">
-                <IconBubble type="check" />
-                <p className={labelStyle}>Priority</p>
-              </div>
-
-              <h2 className="mt-2 text-[1.18rem] font-black tracking-[-0.04em] text-smc-text">
-                Weekly Check-In Due
-              </h2>
-
-              <p className="mt-1 text-[12px] leading-5 text-smc-muted">
-                Submit your weekly update so Steve can review your progress.
-              </p>
-
-              <Link
-                href="/dashboard/check-ins"
-                className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-[1.15rem] bg-smc-gold px-5 text-center text-sm font-black text-black shadow-[0_0_24px_rgba(201,164,92,0.2)] transition active:scale-[0.99]"
-              >
-                Start Check-In <span className="ml-3 text-lg">→</span>
-              </Link>
-            </>
-          )}
-
-          {primaryAction === "workout" && nextWorkout && currentProgramme && (
-            <>
-              <div className="flex items-center gap-2.5">
-                <IconBubble type="plus" />
-                <p className={labelStyle}>Next Workout</p>
-              </div>
-
-              <h2 className="mt-2 text-[1.18rem] font-black tracking-[-0.04em] text-smc-text">
-                {nextWorkout.title}
-              </h2>
-
-              <div className="mt-2 flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full border border-[rgba(255,255,255,0.08)] bg-black/40 px-3 py-1 text-xs text-smc-muted">
-                  <Icon type="calendar" className="h-3.5 w-3.5 text-smc-gold" />
-                  Week {nextWorkout.week_number || 1} · {nextWorkout.day}
-                </span>
-
-                <span className="inline-flex items-center gap-2 rounded-full border border-[rgba(255,255,255,0.08)] bg-black/40 px-3 py-1 text-xs text-smc-muted">
-                  <Icon type="list" className="h-3.5 w-3.5 text-smc-gold" />
-                  {nextWorkout.exercises?.length || 0} exercises
-                </span>
-              </div>
+{nextWorkout.title &&
+  nextWorkout.title !==
+    `Week ${nextWorkout.week_number || 1} · ${nextWorkout.day}` && (
+    <p className="mt-0.5 text-center text-[10px] leading-tight text-smc-muted">
+  Week {nextWorkout.week_number || 1} · {nextWorkout.day}
+</p>
+)}
 
               <PrefetchSession
                 href={`/dashboard/session/${nextWorkout.id}?programmeId=${currentProgramme.id}`}
@@ -1014,139 +1068,265 @@ const closestAchievements = achievementProgress
 
               <Link
                 href={`/dashboard/session/${nextWorkout.id}?programmeId=${currentProgramme.id}`}
-                className="mt-2.5 flex min-h-[34px] items-center justify-center rounded-[1.15rem] bg-smc-gold px-5 text-center text-sm font-black text-black shadow-[0_0_24px_rgba(201,164,92,0.2)] transition active:scale-[0.99]"
+                className="mx-auto mt-2 flex min-h-[44px] w-[calc(75%_+_2px)] items-center justify-center rounded-smc-md bg-smc-gold px-4 text-center text-xs font-black text-black shadow-[0_0_16px_rgba(201,164,92,0.15)] transition active:scale-[0.99]"
               >
-                Start Workout <span className="ml-3 text-lg">→</span>
+                Start Workout
+                <span className="ml-3 text-lg">→</span>
               </Link>
             </>
-          )}
-
-          {primaryAction === "programme" && (
+          ) : (
             <>
               <div className="flex items-center gap-2.5">
                 <IconBubble type="clipboard" />
-                <p className={labelStyle}>Current Status</p>
+
+                <p className={labelStyle}>
+                  Current Status
+                </p>
               </div>
 
-              <h2 className="mt-2 text-[1.18rem] font-black tracking-[-0.04em] text-smc-text">
-                Programme Pending
+              <h2 className="mt-2 text-lg font-black text-smc-text">
+                {totalCount > 0 && completedCount >= totalCount
+                  ? "Programme Complete"
+                  : currentProgramme
+                    ? "No Upcoming Workout"
+                    : "Programme Pending"}
               </h2>
 
-              <p className="mt-1 text-[12px] leading-4 text-smc-muted">
-                Your programme will appear here once it has been assigned.
+              <p className="mt-1 text-xs leading-5 text-smc-muted">
+                {totalCount > 0 && completedCount >= totalCount
+                  ? "Strong work. You've completed all sessions in this block."
+                  : currentProgramme
+                    ? "View your programme to review your sessions."
+                    : "Your programme will appear here once it has been assigned."}
               </p>
+
+              {currentProgramme && (
+                <Link
+                  href="/dashboard/workouts"
+                  className="mt-3 flex min-h-[40px] items-center justify-center rounded-smc-md bg-smc-gold px-4 text-sm font-black text-black"
+                >
+                  View Programme →
+                </Link>
+              )}
             </>
           )}
+
         </div>
       </section>
 
-<DashboardCalendarPreview />
+      {/* CALENDAR AND BLOCK PROGRESS */}
 
-<MomentumCard
-  score={momentumScore}
-  items={momentumItems}
-/>  
+      <section className="flex flex-col gap-2">
 
-      <section className="grid grid-cols-4 gap-2">
-  {dashboardStats.map((stat) => (
-    <Link
-      key={stat.label}
-      href={stat.href}
-      className={`${glassCard} flex min-h-[94px] items-center justify-center p-2 text-center`}
-    >
-      <div className="relative z-10">
-        <p className="text-[7px] font-black uppercase tracking-[0.18em] text-smc-muted-soft">
-          {stat.label}
-        </p>
+        <DashboardCalendarPreview />
 
-        <p className="mt-2 text-[1.05rem] font-black leading-tight tracking-[-0.045em] text-smc-text">
-          {stat.value}
-        </p>
+        <div className={`${glassCard} p-3.5`}>
 
-        <p className="mt-1 line-clamp-3 text-[9px] leading-4 text-smc-muted">
-          {stat.sub}
-        </p>
-      </div>
-    </Link>
-  ))}
-</section>
-
-      <WeeklySummaryCard
-        workoutsCompleted={thisWeekCompleted}
-        pbCount={thisWeekPBs.length}
-      />
-
-      <section className={`${glassCard} px-3 py-2.5`}>
-        <div className="relative z-10">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[rgba(255,255,255,0.07)] bg-white/[0.03] text-smc-gold">
-                <Icon type="trend" className="h-3.5 w-3.5" />
-              </span>
-              <p className={labelStyle}>Programme Progress</p>
+            <div className="flex items-center gap-2">
+              <IconBubble type="trend" />
+
+              <p className={labelStyle}>
+                Current Block Progress
+              </p>
             </div>
 
-            <p className="text-sm text-smc-muted">
-              {completedCount} / {totalCount} completed
+            <span className="text-sm font-bold text-smc-gold">
+              {progressPercent}%
+            </span>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-baseline gap-2">
+            <p className="text-2xl font-black tracking-tight text-smc-gold">
+              {completedCount} / {totalCount || 0}
+            </p>
+
+            <p className="text-xs text-smc-muted">
+              sessions completed
             </p>
           </div>
 
-          <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-black/70 ring-1 ring-[rgba(255,255,255,0.06)]">
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
             <div
-              className="h-full rounded-full bg-smc-gold shadow-[0_0_16px_rgba(201,164,92,0.5)] transition-all duration-500"
-              style={{ width: `${progressPercent}%` }}
+              className="h-full rounded-full bg-smc-gold shadow-[0_0_16px_rgba(201,164,92,0.35)] transition-all duration-500"
+              style={{
+                width: `${Math.max(
+                  0,
+                  Math.min(100, progressPercent)
+                )}%`,
+              }}
             />
           </div>
 
-          <p className="mt-2 text-[13px] text-smc-muted">
-            {progressMessage}
-          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+
+            <div className="rounded-smc-md border border-smc-border bg-black/30 p-3">
+              <p className="text-[10px] text-smc-muted">
+                Sessions remaining
+              </p>
+
+              <p className="mt-1 text-xl font-black text-smc-text">
+                {Math.max(0, sessionsLeft)}
+              </p>
+            </div>
+
+            <div className="rounded-smc-md border border-smc-border bg-black/30 p-3">
+              <p className="text-[10px] text-smc-muted">
+                Next workout week
+              </p>
+
+              <p className="mt-1 text-xl font-black text-smc-text">
+                {nextWorkout
+                  ? `Week ${nextWorkout.week_number || 1}`
+                  : "—"}
+              </p>
+            </div>
+
+          </div>
+
+          <Link
+            href="/dashboard/workouts"
+            className="mt-3 flex items-center justify-between border-t border-smc-border pt-3 text-xs font-semibold text-smc-gold transition hover:brightness-125"
+          >
+            View Full Programme
+            <span aria-hidden="true">→</span>
+          </Link>
+
         </div>
+
       </section>
 
-      <section id="streak" className={`${glassCard} border-smc-gold/20 p-3.5`}>
-  <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-smc-gold/10 blur-3xl" />
+      {/* WEEKLY PERFORMANCE */}
 
-  <div className="relative z-10">
-    <div className="flex items-center gap-2.5">
-      <IconBubble type="flame" subtle />
-      <p className={labelStyle}>Adherence Streak</p>
-    </div>
+      <section className={`${glassCard} p-3.5`}>
 
-    {adherenceStreak > 0 ? (
-      <>
-        <div className="mt-3 flex items-end justify-between gap-3">
-          <div>
-            <h2 className="text-[1.35rem] font-black tracking-[-0.04em] text-smc-text">
-              {adherenceStreak} Perfect Week
-              {adherenceStreak === 1 ? "" : "s"}
-            </h2>
+        <div className="flex items-center justify-between gap-3">
+          <p className={labelStyle}>
+            Weekly Performance
+          </p>
 
-            <p className="mt-1 text-[12px] leading-5 text-smc-muted">
-              All assigned sessions completed plus weekly check-in submitted.
+          <Icon
+            type="trend"
+            className="h-4 w-4 text-smc-gold"
+          />
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+
+          <div className="rounded-smc-md border border-smc-border bg-black/30 p-3">
+            <p className="text-xl font-black text-smc-gold">
+              {thisWeekCompleted}
+            </p>
+
+            <p className="mt-1 text-[10px] text-smc-muted">
+              Workouts this week
             </p>
           </div>
 
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-smc-gold/30 bg-smc-gold/10 text-smc-gold shadow-[0_0_26px_rgba(201,164,92,0.16)]">
-            <Icon type="flame" className="h-6 w-6" />
-          </div>
+          <Link
+            href="/dashboard/pbs"
+            className="rounded-smc-md border border-smc-border bg-black/30 p-3 transition hover:border-smc-gold/30"
+          >
+            <p className="text-xl font-black text-smc-gold">
+              {thisWeekPBs.length}
+            </p>
+
+            <p className="mt-1 text-[10px] text-smc-muted">
+              PBs achieved this week
+            </p>
+          </Link>
+
+          <Link
+            href="/dashboard/pbs"
+            className="rounded-smc-md border border-smc-border bg-black/30 p-3 transition hover:border-smc-gold/30"
+          >
+            <p className="text-[9px] font-semibold uppercase tracking-wider text-smc-muted">
+              Latest PB
+            </p>
+
+            <p className="mt-1 text-xl font-black text-smc-gold">
+              {latestPB ? `${latestPB.weight}kg` : "—"}
+            </p>
+
+            <p className="mt-1 break-words text-[10px] leading-4 text-smc-muted">
+              {latestPB
+                ? `${latestPB.exercise_name} · ${formatPBType(latestPB.pb_type)}`
+                : "No PB logged yet"}
+            </p>
+          </Link>
+
+          <Link
+            href="#streak"
+            className="rounded-smc-md border border-smc-border bg-black/30 p-3 transition hover:border-smc-gold/30"
+          >
+            <p className="text-[9px] font-semibold uppercase tracking-wider text-smc-muted">
+              Adherence Streak
+            </p>
+
+            <p className="mt-1 text-xl font-black text-smc-gold">
+              {adherenceStreak}
+              <span className="ml-1 text-xs font-semibold">
+                {adherenceStreak === 1 ? "week" : "weeks"}
+              </span>
+            </p>
+
+            <p className="mt-1 text-[10px] leading-4 text-smc-muted">
+              {adherenceStreak > 0
+                ? "Keep building your streak"
+                : "Ready to build"}
+            </p>
+          </Link>
+
         </div>
-      </>
-    ) : (
-      <div className="mt-3 rounded-[1.2rem] border border-white/[0.07] bg-black/35 p-3.5">
-        <p className="text-sm font-black text-smc-text">
-          Streak ready to build.
-        </p>
 
-        <p className="mt-1 text-[12px] leading-5 text-smc-muted">
-          Complete all assigned sessions and submit your weekly check-in to start a perfect week streak.
-        </p>
-      </div>
-    )}
-  </div>
-</section>
+        <div className="mt-3">
+          <MomentumCard
+            score={momentumScore}
+            items={momentumItems}
+          />
+        </div>
 
-      <ClosestAchievementsCard achievements={closestAchievements} />
+        {/* EXPANDABLE STREAK DETAILS */}
+
+        <details
+          id="streak"
+          className="mt-3 scroll-mt-4 rounded-smc-md border border-smc-border bg-black/20"
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 text-xs font-semibold text-smc-gold">
+            <span className="flex items-center gap-2">
+              <Icon type="flame" className="h-4 w-4" />
+              Adherence Streak Details
+            </span>
+
+            <span aria-hidden="true">▾</span>
+          </summary>
+
+          <div className="border-t border-smc-border px-3 pb-3 pt-3">
+
+            <p className="text-sm font-black text-smc-text">
+              {adherenceStreak > 0
+                ? `${adherenceStreak} Perfect ${
+                    adherenceStreak === 1
+                      ? "Week"
+                      : "Weeks"
+                  }`
+                : "Streak ready to build."}
+            </p>
+
+            <p className="mt-1 text-xs leading-5 text-smc-muted">
+              Complete all assigned sessions and submit your weekly check-in to build your perfect week streak.
+            </p>
+
+          </div>
+        </details>
+
+      </section>
+
+      {/* ACHIEVEMENTS */}
+
+      <ClosestAchievementsCard
+        achievements={closestAchievements}
+      />
 
     </div>
   )

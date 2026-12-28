@@ -40,14 +40,15 @@ export async function POST(request: NextRequest) {
     return respond("Authentication required.", 401)
   }
 
-  const { data: profile, error: profileError } =
+  const { data: isSmcCoach, error: membershipError } =
+  await supabase.rpc("is_smc_coach")
     await supabase
       .from("profiles")
       .select("role")
       .eq("id", user.id)
       .single()
 
-  if (profileError || profile?.role !== "coach") {
+  if (membershipError || isSmcCoach !== true) {
     return respond("Coach access required.", 403)
   }
 
