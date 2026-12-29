@@ -5,6 +5,7 @@ import {
 import {
   getProgrammeWeekNumbers,
   getSessionsForWeek,
+  sortProgrammeSessions,
 } from "./sessions"
 
 import type {
@@ -49,13 +50,27 @@ export function getEffectiveProgrammeWeek({
     })
 
   const dateBasedWeek = Math.min(
-    minWeek + weeksElapsed,
+    Math.max(minWeek + weeksElapsed, minWeek),
     maxWeek
   )
 
-  let completionBasedWeek = minWeek
+  const hasCoachOverride =
+    coachCurrentWeek !== null &&
+    coachCurrentWeek !== undefined &&
+    Number.isFinite(Number(coachCurrentWeek))
 
-  for (const week of weeks) {
+  const startingWeek = hasCoachOverride
+    ? Math.min(
+        Math.max(Number(coachCurrentWeek), minWeek),
+        maxWeek
+      )
+    : dateBasedWeek
+
+  const availableWeeks = weeks.filter(
+    (week) => week >= startingWeek
+  )
+
+  for (const week of availableWeeks) {
     const weekSessions = getSessionsForWeek(
       sessions,
       week
@@ -67,34 +82,12 @@ export function getEffectiveProgrammeWeek({
         completedSessionIds.has(session.id)
       )
 
-    if (!weekComplete) break
-
-    completionBasedWeek =
-      week < maxWeek ? week + 1 : maxWeek
+    if (!weekComplete) {
+      return week
+    }
   }
 
-  const hasCoachOverride =
-  coachCurrentWeek !== null &&
-  coachCurrentWeek !== undefined &&
-  Number.isFinite(Number(coachCurrentWeek))
-
-if (hasCoachOverride) {
-  return Math.min(
-    Math.max(
-      Number(coachCurrentWeek),
-      minWeek
-    ),
-    maxWeek
-  )
-}
-
-return Math.min(
-  Math.max(
-    dateBasedWeek,
-    completionBasedWeek
-  ),
-  maxWeek
-)
+  return maxWeek
 }
 
 export function getProgrammeProgress({
@@ -145,10 +138,13 @@ export function getNextProgrammeSession({
   completedSessionIds: Set<string>
   scheduledSessionIds?: string[]
 }) {
+  const orderedSessions =
+    sortProgrammeSessions(sessions)
+
   const scheduledSessions =
     scheduledSessionIds
       .map((sessionId) =>
-        sessions.find(
+        orderedSessions.find(
           (session) => session.id === sessionId
         )
       )
@@ -158,22 +154,32 @@ export function getNextProgrammeSession({
         ): session is ProgrammeSession =>
           Boolean(session)
       )
+      .filter(
+        (session) =>
+          Number(session.week_number || 1) ===
+          Number(currentWeek)
+      )
 
   return (
     scheduledSessions.find(
       (session) =>
         !completedSessionIds.has(session.id)
     ) ||
-    sessions.find(
+
+    orderedSessions.find(
       (session) =>
         Number(session.week_number || 1) ===
           Number(currentWeek) &&
         !completedSessionIds.has(session.id)
     ) ||
-    sessions.find(
-  (session) =>
-    !completedSessionIds.has(session.id)
-) ||
-null
+
+    orderedSessions.find(
+      (session) =>
+        Number(session.week_number || 1) >
+          Number(currentWeek) &&
+        !completedSessionIds.has(session.id)
+    ) ||
+
+    null
   )
 }
