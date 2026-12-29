@@ -11,6 +11,17 @@ import DashboardCalendarPreview from "@/components/DashboardCalendarPreview"
 import NotificationBell from "@/components/notifications/NotificationBell"
 import { getCheckInWeek } from "@/lib/checkInWeek"
 
+import {
+  getSessionsForWeek,
+  sortProgrammeSessions,
+} from "@/lib/programmes/sessions"
+
+import {
+  getCurrentProgramme,
+  getEffectiveProgrammeWeek,
+  getNextProgrammeSession,
+} from "@/lib/programmes/progression"
+
 export const dynamic = "force-dynamic"
 
 const softBorder = "border-[rgba(255,255,255,0.08)]"
@@ -345,22 +356,6 @@ function calculateAdherenceStreak({
   return streak
 }
 
-function getDayOrder(day?: string | null) {
-  const match = String(day || "").match(/\d+/)
-  return match ? Number(match[0]) : 999
-}
-
-function sortProgrammeSessions(sessions: any[]) {
-  return [...sessions].sort((a, b) => {
-    const weekA = Number(a.week_number || 1)
-    const weekB = Number(b.week_number || 1)
-
-    if (weekA !== weekB) return weekA - weekB
-
-    return getDayOrder(a.day) - getDayOrder(b.day)
-  })
-}
-
 function getProgressMessage({
   totalCount,
   completedCount,
@@ -380,83 +375,6 @@ function getProgressMessage({
   if (completedCount > 0) return "Momentum is building."
 
   return "Ready to get the first session ticked off."
-}
-
-function getEffectiveWeekNumber({
-  programmeWeekNumber,
-  programmeStartDate,
-  coachCurrentWeek,
-  sessions,
-  completedSessionIds,
-}: {
-  programmeWeekNumber: number
-  programmeStartDate?: string | null
-  coachCurrentWeek?: number | null
-  sessions: any[]
-  completedSessionIds: Set<string>
-}) {
-  const weeks = Array.from(
-    new Set(sessions.map((session: any) => Number(session.week_number || 1)))
-  ).sort((a, b) => a - b)
-
-  if (!weeks.length) return programmeWeekNumber || 1
-
-  const minWeek = weeks[0]
-  const maxWeek = weeks[weeks.length - 1]
-
-  const coachOverrideWeek =
-  coachCurrentWeek && Number.isFinite(Number(coachCurrentWeek))
-    ? Math.min(Math.max(Number(coachCurrentWeek), minWeek), maxWeek)
-    : minWeek
-
-  const startDate = programmeStartDate
-    ? new Date(`${programmeStartDate}T00:00:00`)
-    : new Date()
-
-  startDate.setHours(0, 0, 0, 0)
-
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  const daysElapsed = Math.max(
-    0,
-    Math.floor(
-      (today.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)
-    )
-  )
-
-  const dateBasedWeek = Math.min(
-    minWeek + Math.floor(daysElapsed / 7),
-    maxWeek
-  )
-
-  let completionBasedWeek = minWeek
-
-  for (const week of weeks) {
-    const weekSessions = sessions.filter(
-      (session: any) => Number(session.week_number || 1) === week
-    )
-
-    const weekComplete =
-      weekSessions.length > 0 &&
-      weekSessions.every((session: any) => completedSessionIds.has(session.id))
-
-    if (weekComplete && week < maxWeek) {
-      completionBasedWeek = week + 1
-      continue
-    }
-
-    if (weekComplete && week === maxWeek) {
-      completionBasedWeek = maxWeek
-    }
-
-    break
-  }
-
-  return Math.min(
-  Math.max(dateBasedWeek, completionBasedWeek, coachOverrideWeek),
-  maxWeek
-)
 }
 
 export default async function Dashboard() {
@@ -481,7 +399,7 @@ const checkInWeek = getCheckInWeek()
     .eq("user_id", user.id)
     .single()
 
-  const { data: programmes } = await supabase
+   const { data: programmes } = await supabase
     .from("programmes")
     .select(`
       id,
@@ -489,6 +407,7 @@ const checkInWeek = getCheckInWeek()
       week_number,
       notes,
       start_date,
+      end_date,
       coach_current_week,
       created_at,
       is_active,
@@ -594,18 +513,16 @@ if (weeklyCheckInError || weeklyDraftError) {
     .eq("user_id", user.id)
     .order("unlocked_at", { ascending: false })
 
-  const currentProgramme: any =
-    programmes?.find((programme: any) => programme.is_active) || programmes?.[0]
+    const currentProgramme = getCurrentProgramme(programmes)
 
   const { data: weeklySchedule } = await supabase
-  .from("client_weekly_session_schedule")
-  .select("id, session_id, planned_date, planned_order, week_number")
-  .eq("user_id", user.id)
-  .eq("programme_id", currentProgramme?.id || "")
-  .gte("planned_date", startOfWeek)
-  .lt("planned_date", endOfWeek)
-  .order("planned_date", { ascending: true })
-  .order("planned_order", { ascending: true })
+    .from("client_weekly_session_schedule")
+    .select("id, session_id, planned_date, planned_order, week_number")
+    .eq("user_id", user.id)
+    .eq("programme_id", currentProgramme?.id || "")
+    .gte("planned_date", startOfWeek)
+    .lt("planned_date", endOfWeek)
+    .order("planned_order", { ascending: true })
   
     const allProgrammeSessions = (programmes || [])
   .flatMap((programme: any) =>
@@ -648,18 +565,7 @@ const progressMessage = getProgressMessage({
   progressPercent,
 })
 
-const scheduledWeekNumber =
-  weeklySchedule?.[0]?.week_number
-    ? Number(weeklySchedule[0].week_number)
-    : null
-
-const currentWeekNumber = getEffectiveWeekNumber({
-  programmeWeekNumber: Number(
-    scheduledWeekNumber ||
-      currentProgramme?.week_number ||
-      sessions[0]?.week_number ||
-      1
-  ),
+const currentWeekNumber = getEffectiveProgrammeWeek({
   programmeStartDate:
     currentProgramme?.start_date || currentProgramme?.created_at,
   coachCurrentWeek: currentProgramme?.coach_current_week,
@@ -668,30 +574,24 @@ const currentWeekNumber = getEffectiveWeekNumber({
 })
 
 const activeWeekSchedule = (weeklySchedule || []).filter(
-  (item: any) => Number(item.week_number || 1) === Number(currentWeekNumber)
+  (item: any) =>
+    Number(item.week_number || 1) === Number(currentWeekNumber)
 )
 
 const scheduledSessionIds = activeWeekSchedule.map(
   (item: any) => item.session_id
 )
 
-const scheduledSessions = scheduledSessionIds
-  .map((sessionId: string) =>
-    sessions.find((session: any) => session.id === sessionId)
-  )
-  .filter(Boolean)
+const nextWorkout = getNextProgrammeSession({
+  sessions,
+  currentWeek: currentWeekNumber,
+  completedSessionIds,
+  scheduledSessionIds,
+})
 
-const nextWorkout =
-  scheduledSessions.find(
-    (session: any) => !completedSessionIds.has(session.id)
-  ) ||
-  sessions.find(
-    (session: any) =>
-      Number(session.week_number || 1) === Number(currentWeekNumber) &&
-      !completedSessionIds.has(session.id)
-  ) ||
-  sessions.find((session: any) => !completedSessionIds.has(session.id)) ||
-  sessions[0]
+const nextWorkoutExerciseCount = Array.isArray(nextWorkout?.exercises)
+  ? nextWorkout.exercises.length
+  : 0
 
   const unreadLogFeedbackIds =
     allWorkoutLogs
@@ -764,9 +664,9 @@ const checkInCount = allCheckIns?.length || 0
   sessions: allProgrammeSessions,
 })
 
-const thisWeekSessions = sessions.filter(
-  (session: any) =>
-    Number(session.week_number || 1) === Number(currentWeekNumber)
+const thisWeekSessions = getSessionsForWeek(
+  sessions,
+  currentWeekNumber
 )
 
 const thisWeekAssigned = thisWeekSessions.length
@@ -858,18 +758,12 @@ const closestAchievements = achievementProgress
 
       <section className="rounded-smc-lg border border-smc-border bg-smc-panel p-3 sm:p-4">
 
-        <div className="flex items-center justify-center gap-3">
+                <div className="flex flex-col items-center justify-center gap-1 text-center">
           <SMCLogo size={48} decorative />
 
-          <div className="min-w-0">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-smc-gold">
-              Steve Moran Coaching
-            </p>
-
-            <p className="mt-1 text-base font-semibold text-smc-text">
-              Athlete Portal
-            </p>
-          </div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-smc-gold">
+            Steve Moran Coaching
+          </p>
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-3 border-t border-smc-border pt-2">
@@ -1040,10 +934,10 @@ const closestAchievements = achievementProgress
     </p>
   </div>
 
-  <span className="shrink-0 rounded-full border border-white/[0.08] bg-black/40 px-2 py-1 text-[10px] text-smc-muted">
-    {nextWorkout.exercises?.length || 0}
+    <span className="shrink-0 rounded-full border border-white/[0.08] bg-black/40 px-2 py-1 text-[10px] text-smc-muted">
+    {nextWorkoutExerciseCount}
     {" "}
-    {nextWorkout.exercises?.length === 1
+    {nextWorkoutExerciseCount === 1
       ? "exercise"
       : "exercises"}
   </span>
