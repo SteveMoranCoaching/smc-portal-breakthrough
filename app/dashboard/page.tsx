@@ -777,7 +777,7 @@ const closestAchievements = achievementProgress
 </h1>
 
 {client?.accolade?.trim() && (
-  <p className="mt-1 break-words text-xs font-medium text-smc-gold sm:text-sm">
+  <p className="mt-0.5 break-words text-[10px] font-semibold italic tracking-wide text-smc-gold drop-shadow-[0_0_8px_rgba(201,164,92,0.25)] sm:text-xs">
     {client.accolade}
   </p>
 )}
