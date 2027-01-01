@@ -40,35 +40,48 @@ async function updateClientProfile(formData: FormData) {
   const status = String(formData.get("status") || "Active")
   const coachNotes = String(formData.get("coach_notes") || "")
 
+  const rawAccolade = formData.get("accolade")
+
   if (!clientId) return
 
   const { user, admin } =
-  await requireAssignedClient(clientId)
+    await requireAssignedClient(clientId)
+
+  if (
+    typeof rawAccolade !== "string" ||
+    rawAccolade.trim().length > 100
+  ) {
+    throw new Error("Invalid athlete accolade")
+  }
+
+  const accolade = rawAccolade.trim() || null
 
   const { error } = await admin
-  .from("clients")
-  .update({
-    goal,
-    status,
-    coach_notes: coachNotes,
-  })
-  .eq("id", clientId)
-.eq("coach_id", user.id)
+    .from("clients")
+    .update({
+      goal,
+      status,
+      coach_notes: coachNotes,
+      accolade,
+    })
+    .eq("id", clientId)
+    .eq("coach_id", user.id)
 
-if (error) {
-  console.error("Client profile update failed:", {
-    clientId,
-    error,
-  })
+  if (error) {
+    console.error("Client profile update failed:", {
+      clientId,
+      error,
+    })
 
-  throw new Error("Client profile update failed")
-}
+    throw new Error("Client profile update failed")
+  }
 
-revalidatePath(`/coach/${clientId}`)
-revalidatePath("/coach/clients")
-revalidatePath("/coach")
+  revalidatePath(`/coach/${clientId}`)
+  revalidatePath("/coach/clients")
+  revalidatePath("/coach")
+  revalidatePath("/dashboard")
 
-redirect(`/coach/${clientId}?updated=true`)
+  redirect(`/coach/${clientId}?updated=true`)
 }
 
 async function addManualCheckIn(formData: FormData) {
@@ -535,7 +548,7 @@ export default async function ClientProfilePage({
 
   const { data: client, error: clientError } = await supabase
   .from("clients")
-  .select("id, user_id, name, email, goal, status, coach_notes")
+  .select("id, user_id, name, email, goal, status, coach_notes, accolade")
   .eq("id", clientId)
   .maybeSingle()
 
@@ -1457,7 +1470,7 @@ latestCompletedSession.submitted_by === "coach"
               <div className="mb-4">
                 <p className={labelStyle}>Client Management</p>
                 <h2 className="mt-1 text-xl font-black text-white">
-                  Goal, Status & Coach Notes
+                  Athlete Details & Coach Notes
                 </h2>
               </div>
 
@@ -1500,6 +1513,30 @@ latestCompletedSession.submitted_by === "coach"
                     </select>
                   </div>
                 </div>
+
+                <div>
+  <label
+    htmlFor="athlete-accolade"
+    className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.18em] text-white/35"
+  >
+    Athlete Accolade
+  </label>
+
+  <input
+    id="athlete-accolade"
+    name="accolade"
+    type="text"
+    maxLength={100}
+    defaultValue={client.accolade || ""}
+    placeholder="e.g. British Champion 2026"
+    className="min-h-[44px] w-full rounded-[1rem] border border-smc-gold/20 bg-[#05070c] px-3 text-sm text-smc-gold outline-none placeholder:text-white/30 focus:border-smc-gold/45"
+  />
+
+  <p className="mt-1.5 text-xs text-white/40">
+    Displayed beneath the athlete's name on their home screen.
+    Leave blank to hide.
+  </p>
+</div>
 
                 <div>
                   <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.18em] text-white/35">

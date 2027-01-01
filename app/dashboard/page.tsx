@@ -395,7 +395,7 @@ const checkInWeek = getCheckInWeek()
 
   const { data: client } = await supabase
     .from("clients")
-    .select("name")
+    .select("name, accolade")
     .eq("user_id", user.id)
     .single()
 
@@ -773,8 +773,14 @@ const closestAchievements = achievementProgress
             </p>
 
             <h1 className="mt-0.5 break-words text-xl font-bold tracking-tight text-smc-text sm:text-2xl">
-              {client?.name || "Athlete"}
-            </h1>
+  {client?.name || "Athlete"}
+</h1>
+
+{client?.accolade?.trim() && (
+  <p className="mt-1 break-words text-xs font-medium text-smc-gold sm:text-sm">
+    {client.accolade}
+  </p>
+)}
           </div>
 
           <form
