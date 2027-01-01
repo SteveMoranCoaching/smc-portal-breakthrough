@@ -168,25 +168,22 @@ attachments
       )
     }
 
-    const { data: profile } =
-      await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .maybeSingle()
+    const { data: hasMembership, error: membershipError } =
+  await supabase.rpc(
+    coachToClient
+      ? "is_coaching_coach"
+      : "is_coaching_athlete"
+  )
 
-    if (
-      !profile ||
-      (coachToClient &&
-        profile.role !== "coach") ||
-      (clientToCoach &&
-        profile.role === "coach")
-    ) {
-      return NextResponse.json(
-        { error: "Forbidden" },
-        { status: 403 }
-      )
-    }
+if (
+  membershipError ||
+  hasMembership !== true
+) {
+  return NextResponse.json(
+    { error: "Forbidden" },
+    { status: 403 }
+  )
+}
 
     const claimed =
       await claimMessageNotification(
