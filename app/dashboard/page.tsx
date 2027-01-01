@@ -766,8 +766,8 @@ const closestAchievements = achievementProgress
           </p>
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-3 border-t border-smc-border pt-2">
-          <div className="min-w-0">
+        <div className="relative mt-2 flex items-center justify-center border-t border-smc-border pt-3">
+  <div className="min-w-0 w-full px-10 text-center">
             <p className="text-xs font-medium text-smc-muted">
               Welcome back,
             </p>
@@ -784,10 +784,10 @@ const closestAchievements = achievementProgress
           </div>
 
           <form
-            action="/auth/sign-out"
-            method="post"
-            className="shrink-0"
-          >
+  action="/auth/sign-out"
+  method="post"
+  className="absolute right-0 top-1/2 -translate-y-1/2"
+>
             <button
               type="submit"
               aria-label="Log out"
